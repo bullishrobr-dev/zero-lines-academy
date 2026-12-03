@@ -44,9 +44,10 @@ const OWNED = {
   zl_daily_streak: 'hooks/useDailyFlow.ts',
 };
 
-/* AuthContext wipes per-user keys on sign-in as a shared-tablet measure, and
-   SettingsPage offers a deliberate reset. Both REMOVE rather than write, which
-   cannot desync a value from its siblings. */
+/* utils/deviceVault.ts moves per-user keys into a vault on sign-out and back on
+   sign-in, and Settings offers a deliberate reset. The vault writes through a
+   variable key, never a literal, so it does not trip this check; the rest
+   REMOVE rather than write, which cannot desync a value from its siblings. */
 const ALLOWED_ELSEWHERE = /removeItem|PER_USER_KEYS|LEGACY|delete\s/;
 
 function walk(dir) {

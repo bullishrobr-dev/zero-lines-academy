@@ -78,6 +78,18 @@ create table if not exists public.sales (
 
 create index if not exists sales_user_time_idx on public.sales (user_id, occurred_at desc);
 
+-- ── Device backup — the progress that used to live only on the phone ────────
+-- Flashcards, daily check-ins, the shift streak, the activity log. One row per
+-- person, a JSON copy of those localStorage keys, so a new phone, a reinstall
+-- or a phone that cleared its own storage gets them back on the next sign-in.
+-- The journal is deliberately NOT in it (see src/utils/deviceVault.ts), and
+-- only the person themselves can read their row — no staff read policy.
+create table if not exists public.device_backups (
+  user_id    uuid primary key references public.profiles(id) on delete cascade,
+  data       jsonb not null default '{}'::jsonb,
+  updated_at timestamptz not null default now()
+);
+
 -- ═════════════════════════════════════════════════════════════════════════════
 --  ROW LEVEL SECURITY
 --
@@ -90,6 +102,7 @@ alter table public.progress     enable row level security;
 alter table public.quiz_results enable row level security;
 alter table public.stats        enable row level security;
 alter table public.sales        enable row level security;
+alter table public.device_backups enable row level security;
 
 -- Helper: is the caller an admin? SECURITY DEFINER avoids the policy recursing
 -- into profiles while it is deciding whether you may read profiles.
@@ -179,6 +192,12 @@ create policy "read all stats" on public.stats
   for select to authenticated using (true);
 
 create policy "own stats" on public.stats
+  for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
+
+-- ── device_backups — yours alone. Not even a manager reads it. ───────────────
+drop policy if exists "own device backup" on public.device_backups;
+
+create policy "own device backup" on public.device_backups
   for all to authenticated using (user_id = auth.uid()) with check (user_id = auth.uid());
 
 -- ═════════════════════════════════════════════════════════════════════════════

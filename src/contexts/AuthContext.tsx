@@ -15,10 +15,13 @@ import {
   useEffect,
   useCallback,
   useMemo,
+  useRef,
   type ReactNode,
 } from 'react';
 import * as backend from '../backend/mockBackend';
 import type { User } from '../backend/types';
+import { claimDeviceFor, clearPerUserState, releaseDeviceFrom } from '../utils/deviceVault';
+import { backUpNow, restoreFromCloud } from '../hooks/useCloudBackup';
 
 /** The roster no longer stores passwords on the user object at all. */
 export type SafeUser = User;
@@ -36,93 +39,19 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | null>(null);
 
-/**
- * Learner state that belongs to whoever is signed in. Cleared on logout so a
- * shared shop tablet does not hand the next seller the previous seller's XP,
- * streak and activity history — or let them factory-reset it.
- */
-const PER_USER_KEYS = [
-  'zl_lesson_progress',
-  'zl_quiz_scores',
-  'zl_streak',
-  'zl_xp',
-  'zl_user_name',
-  'zl_daily_challenge',
-  'zl_activity_log',
-  'zl_tier_progress',
-  'zl_daily_flow',
-  'zl_daily_streak',
-  'zl_flashcard_state',
-  'zl_street_tracker',
-  'zl_street_xp',
-  'zl_streak_defense',
-  'zl_continue_learning',
-  'zl_location',
-  /*
-   * These three were missing, and their absence was worse than it looks.
-   *
-   * zl_quiz_xp_awarded is the ledger of how much XP each quiz has already paid
-   * out. Left behind on a shared shop tablet, the next seller aces the same
-   * quiz and is paid `max(0, 60 - 60)` — nothing. Silently, on every quiz the
-   * previous person had done, with no way back short of clearing site data.
-   * zl_exercise_scores does the same for exercises.
-   */
-  'zl_quiz_xp_awarded',
-  'zl_exercise_scores',
-  'zl_shoutouts',
-  'zl_daily_xp_awarded',
-  /*
-   * The journal's comeback card: which card the seller closed, and how many
-   * lines they have said out loud today. Both are one person's own practice on
-   * one person's own losses, so neither may follow them onto the next seller's
-   * shift on a shared tablet.
-   */
-  'zl_comeback_done',
-  'zl_comeback_reps',
-];
-
-/**
- * Every `zl_*` key any hook writes on the signed-in person's behalf must appear
- * in the list above. If you add one, add it here too.
- */
-
-const LS_LAST_USER = 'zl_last_user_id';
-
 /*
- * Wipe everything that belongs to the signed-in person.
+ * Which keys belong to the signed-in person, and what happens to them on
+ * sign-in and sign-out, lives in utils/deviceVault.ts.
  *
- * Exported because "Reset Everything" in Settings needs exactly this list and
- * had its own shorter one — it removed eight keys and left the quiz XP ledger
- * behind, so after a reset every quiz already taken paid `max(0, earned −
- * earned)` = nothing, for good. The seller had no way to connect the symptom
- * ("quizzes stopped paying") to the cause, and the only cure was signing out.
- * Two lists of the same thing is how that happens; now there is one.
+ * This file used to DELETE them on sign-out and whenever a different account id
+ * signed in. That is how upgrades cost sellers their progress: a release that
+ * changed what an id looked like made the app think someone else had signed in,
+ * and the real owner's flashcards, check-ins and streak were deleted on the
+ * spot. They are put away under their owner now, and brought back when that
+ * person signs in again. Re-exported so "Reset everything" in Settings, the one
+ * deliberate wipe, keeps using the same single list.
  */
-export function clearPerUserState() {
-  for (const key of PER_USER_KEYS) {
-    try {
-      localStorage.removeItem(key);
-    } catch {
-      // non-fatal
-    }
-  }
-}
-
-/**
- * Clearing on logout is not enough on a shared device — someone can close the
- * browser without signing out. Whenever a *different* person signs in, wipe the
- * previous learner's state too.
- */
-function claimDeviceFor(userId: string) {
-  try {
-    if (localStorage.getItem(LS_LAST_USER) !== userId) {
-      clearPerUserState();
-      localStorage.setItem(LS_LAST_USER, userId);
-    }
-  } catch {
-    // non-fatal
-  }
-}
+export { clearPerUserState };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   /*
@@ -137,6 +66,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     backend.isDatabaseConfigured ? null : backend.getCurrentUser()
   );
   const [isLoading, setIsLoading] = useState(backend.isDatabaseConfigured);
+  /** Bumped on every sign-in and sign-out, so a slow sign-out cannot end a newer session. */
+  const authGeneration = useRef(0);
 
   useEffect(() => {
     if (!backend.isDatabaseConfigured) return;
@@ -181,9 +112,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * this must not touch the global one.
    */
   const login = useCallback(async (username: string, password: string) => {
+    authGeneration.current++;
     const result = await backend.login(username, password);
     if (result.success && result.user) {
+      // Bring back whatever this person had on this phone, then fill anything
+      // still missing (new phone, reinstall) from their backup — before the
+      // screens read storage, so they open on the restored figures.
       claimDeviceFor(result.user.id);
+      await restoreFromCloud(result.user.id);
       setUser(result.user);
       return { success: true };
     }
@@ -192,10 +128,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
 
   const logout = useCallback(() => {
-    backend.logout();
-    clearPerUserState();
+    const leaving = user?.id;
+    if (!leaving) {
+      backend.logout();
+      setUser(null);
+      return;
+    }
+    // Back up while the session can still write, then sign out. The phone's
+    // copy is put away under its owner first, so the screen clears at once and
+    // the next person on a shared tablet starts clean — but nothing is deleted.
+    const pending = Promise.race([
+      backUpNow(leaving),
+      new Promise((r) => setTimeout(r, 4000)), // no signal: sign out anyway
+    ]);
+    releaseDeviceFrom(leaving);
     setUser(null);
-  }, []);
+    const generation = ++authGeneration.current;
+    void pending.finally(() => {
+      // If somebody signed in while that was in flight, the sign-out would end
+      // THEIR session. Only finish it if nothing has happened since.
+      if (authGeneration.current === generation) backend.logout();
+    });
+  }, [user]);
 
   const refreshUser = useCallback(() => {
     void backend.getCurrentUserAsync().then(setUser);
