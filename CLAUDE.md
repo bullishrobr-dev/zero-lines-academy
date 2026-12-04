@@ -452,6 +452,23 @@ Other things worth knowing:
   screens. Everything else should import from `lessonMeta.ts` or
   `categories.ts`, or the home screen starts downloading the whole corpus again.
 
+## Never cost a seller their progress
+
+A worker told the owner that every upgrade wiped everybody's progress. The
+database had kept the XP and lessons; what went was everything that only lived
+on the phone, because sign-out — and any release that made the app think a
+different account had signed in — **deleted** it.
+
+So: progress is put away, never thrown away. `src/utils/deviceVault.ts` moves a
+seller's keys into a per-person vault on sign-out and brings them back on
+sign-in, and `src/hooks/useCloudBackup.ts` mirrors them (never the journal) to
+the `device_backups` table so a new phone or a reinstall gets them back.
+
+- A new `zl_*` key that holds anything a seller earned goes in `PER_USER_KEYS`.
+- Renaming a key means reading the old name too. Never ship a delete.
+- `check-progress-survives.mjs` fails the build on an unregistered key, a direct
+  delete of a progress key, `localStorage.clear()`, or a sign-out that wipes.
+
 ## The journal belongs to the seller
 
 The journal (`/street-tracker`) counts stops and sales, and those counts go to

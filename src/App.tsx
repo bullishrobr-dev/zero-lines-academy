@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, type ReactElement } from 'react';
+import { Fragment, lazy, Suspense, useEffect, type ReactElement, type ReactNode } from 'react';
 import { Routes, Route, Navigate, useLocation as useRouterLocation } from 'react-router-dom';
 import { MotionConfig } from 'framer-motion';
 import Layout from './components/Layout';
@@ -12,6 +12,7 @@ import { LanguageProvider } from './contexts/LanguageContext';
 import { LocationProvider } from './contexts/LocationContext';
 import { AuthProvider, useAuthContext } from './contexts/AuthContext';
 import { ProgressProvider } from './hooks/useProgress';
+import { useCloudBackup } from './hooks/useCloudBackup';
 import { DailyFlowProvider } from './hooks/useDailyFlow';
 import { StreetTrackerProvider } from './hooks/useStreetTracker';
 import { ShiftNudgesProvider } from './hooks/useShiftNudges';
@@ -152,6 +153,19 @@ function AuthRoute() {
   return isAuthenticated ? <Navigate to="/home" replace /> : <AuthPage />;
 }
 
+/**
+ * Everything below this reads the signed-in person's progress out of storage
+ * once, when it mounts. Keying it on the account makes it read again whenever
+ * that changes — so a seller whose progress was just brought back on sign-in
+ * sees it straight away, and the next seller on a shared tablet never sees the
+ * last one's figures still sitting in memory after sign-out.
+ */
+function PerUserState({ children }: { children: ReactNode }) {
+  const { user } = useAuthContext();
+  useCloudBackup(user?.id ?? null);
+  return <Fragment key={user?.id ?? 'signed-out'}>{children}</Fragment>;
+}
+
 export default function App() {
   return (
     // "user" makes every Framer animation honour the phone's Reduce Motion
@@ -169,6 +183,7 @@ export default function App() {
                 streak and lesson progress existed in ten copies that never
                 learned about each other's writes — finish a lesson and the home
                 screen kept the old total until a reload. */}
+            <PerUserState>
             <ProgressProvider>
             {/* The same argument, for the rest of the state a shift touches.
                 Order matters: the street log awards XP through useProgress, and
@@ -248,6 +263,7 @@ export default function App() {
             </StreetTrackerProvider>
             </DailyFlowProvider>
             </ProgressProvider>
+            </PerUserState>
           </LocationProvider>
         </AuthProvider>
       </LanguageProvider>

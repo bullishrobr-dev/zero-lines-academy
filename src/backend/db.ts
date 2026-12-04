@@ -566,3 +566,38 @@ export async function getLeaderboard(): Promise<LiveLeaderboardEntry[]> {
     lessonsDone: Number(r.lessons_done ?? 0),
   }));
 }
+
+// ── Device backup ───────────────────────────────────────────────────────────
+//
+// The learning state that has no table of its own — flashcards, daily
+// check-ins, the shift streak, the activity log — as one JSON row per person.
+// See src/utils/deviceVault.ts for what is in it and, as importantly, what is
+// not (the journal never leaves the phone).
+
+/** Null means the read failed (offline) — different from "no backup yet" ({}). */
+export async function pullDeviceBackup(userId: string): Promise<Record<string, string> | null> {
+  const sb = getSupabase();
+  if (!sb) return null;
+  const { data, error } = await sb
+    .from('device_backups')
+    .select('data')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) return null;
+  const raw = (data as { data: unknown } | null)?.data;
+  if (!raw || typeof raw !== 'object') return {};
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'string') out[k] = v;
+  }
+  return out;
+}
+
+export async function pushDeviceBackup(userId: string, data: Record<string, string>): Promise<void> {
+  const sb = getSupabase();
+  if (!sb) return;
+  const { error } = await sb
+    .from('device_backups')
+    .upsert({ user_id: userId, data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+  if (error) throw error;
+}
