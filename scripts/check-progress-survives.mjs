@@ -165,7 +165,7 @@ function walk(dir) {
 const DEVICE_KEYS = new Set([
   'zl_theme', 'zl_language', 'zl_install_dismissed', 'zl_user', 'zl_last_user_id',
   'zl_nudges_enabled', 'zl_nudges_last_at', 'zl_nudges_seen', 'zl_profile_seen',
-  'zl_tracker_visits', 'zl_coaching_notes', 'zl_boot_retry', 'zl_session_user', 'zl_signing_out',
+  'zl_tracker_visits', 'zl_coaching_notes', 'zl_boot_retry', 'zl_session_user',
   // legacy names, read once and removed by their owners
   'zl_backend_progress', 'zl_backend_quiz_results', 'zl_leaderboard',
   'zl_flashcard_progress', 'zl_flashcard_reviews',

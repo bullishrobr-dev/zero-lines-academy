@@ -108,6 +108,12 @@ export interface ProgressState {
 }
 
 export interface UseProgressReturn extends ProgressState {
+  /**
+   * The server has said what this person has, so a zero really is a zero. On a
+   * new phone it is false until the first answer, and nobody should be welcomed
+   * as a beginner on the strength of an empty phone.
+   */
+  isKnown: boolean;
   completeLesson: (lessonId: string, xpReward: number) => void;
   getLessonCompletion: (lessonId: string) => boolean;
   getCategoryCompletion: (categoryId: string) => number;
@@ -136,7 +142,7 @@ export interface UseProgressReturn extends ProgressState {
    * ('dose', 'checkin', 'endshift', 'challenge'); returns false if today's
    * reward for that surface was already claimed.
    */
-  awardXP: (kind: string, amount: number, title: string) => boolean;
+  awardXP: (kind: string, amount: number, title: string, day?: string) => boolean;
   /**
    * XP for something that happens many times a day — a stop, a sale.
    *
@@ -212,6 +218,8 @@ function saveJSON<T>(key: string, value: T): void {
  * localStorage at the moment the timer fires, so the last write wins.
  */
 const PUSH_DEBOUNCE_MS = 1500;
+/** How long to wait before asking the server again after it did not answer. */
+const PULL_RETRY_MS = 15_000;
 
 /*
  * Completed lessons that still exist.
@@ -435,6 +443,13 @@ function useProgressState(): UseProgressReturn {
    * write it over a real total. Push only once you know what you are replacing.
    */
   const pulledRef = useRef(false);
+  /** Bumped when the server's row has to be read (again). */
+  const [missed, setMissed] = useState(0);
+  /**
+   * False until the server has said what this person has. Zero on this phone is
+   * not the same as zero: it may just be a new phone.
+   */
+  const [heardFromServer, setHeardFromServer] = useState(false);
   /** Set by resetProgress, so a local wipe is not mirrored up as a real zero. */
   const justResetRef = useRef(false);
 
@@ -454,7 +469,15 @@ function useProgressState(): UseProgressReturn {
     // succeeded, so the retry guard could skip re-sending it.
     void db
       .pushStats(userId, snapshot)
-      .then(() => {
+      .then((took) => {
+        if (!took) {
+          // They earned more on another phone since this one last looked. Read
+          // it again before writing anything, and not in a hurry: two phones
+          // open at once must not chase each other.
+          pulledRef.current = false;
+          window.setTimeout(() => setMissed((n) => n + 1), PULL_RETRY_MS);
+          return;
+        }
         serverXPRef.current = snapshot.xp;
         serverCountsRef.current = {
           lessonsDone: snapshot.lessonsDone,
@@ -507,14 +530,21 @@ function useProgressState(): UseProgressReturn {
   }, [syncing, userId]);
 
   // ── On mount: reconcile with the server, in whichever direction is right ──
+  // And again after a miss. It used to run once: an app opened with no signal
+  // never sent anything up until it was closed and opened again.
   useEffect(() => {
-    if (!syncing) return;
+    if (!syncing || pulledRef.current) return;
 
     let cancelled = false;
+    let retry = 0;
+    const again = () => {
+      if (document.visibilityState === 'visible') setMissed((n) => n + 1);
+    };
     db.pullStats(userId)
       .then((server) => {
         if (cancelled) return;
         pulledRef.current = true;
+        setHeardFromServer(true);
         const device = readDeviceStats();
         const decision = decideStatsMerge(device.xp, server ? server.xp : null);
         if (server) {
@@ -553,14 +583,21 @@ function useProgressState(): UseProgressReturn {
       })
       .catch(() => {
         // No connection, or the row is not readable. `pulledRef` stays false,
-        // so this instance stays read-only rather than guessing; the next
-        // screen the seller opens tries the pull again.
+        // so this instance stays read-only rather than guessing, and asks again
+        // when there is a chance of an answer.
+        if (cancelled) return;
+        retry = window.setTimeout(again, PULL_RETRY_MS);
+        window.addEventListener('online', again);
+        document.addEventListener('visibilitychange', again);
       });
 
     return () => {
       cancelled = true;
+      window.clearTimeout(retry);
+      window.removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', again);
     };
-  }, [syncing, userId, pushStatsToServer, reconcileServerRecords]);
+  }, [syncing, userId, missed, pushStatsToServer, reconcileServerRecords]);
 
   // ── After any change: one debounced push ──
   const settledRef = useRef(false);
@@ -913,11 +950,15 @@ function useProgressState(): UseProgressReturn {
    * Before this, these surfaces showed "+15 XP" toasts and paid nothing into the
    * real total; the XP lived only in a separate daily-flow counter that the
    * leaderboard never saw.
+   *
+   * `day` is for something that belongs to a day of its own: a customer started
+   * before midnight and finished after it is still yesterday's, and must not use
+   * up today's.
    */
   const awardXP = useCallback(
-    (kind: string, amount: number, title: string): boolean => {
+    (kind: string, amount: number, title: string, day: string = getToday()): boolean => {
       if (amount <= 0) return false;
-      const key = `${kind}:${getToday()}`;
+      const key = `${kind}:${day}`;
       const paid = loadJSON<Record<string, boolean>>(LS_DAILY_XP_AWARDED, {});
       if (paid[key]) return false;
       paid[key] = true;
@@ -1060,6 +1101,7 @@ function useProgressState(): UseProgressReturn {
     categoryProgress,
     tierProgress,
     totalXP,
+    isKnown: !syncing || heardFromServer,
     currentStreak: streak.current,
     bestStreak: streak.best,
     lastActiveDate: streak.lastActiveDate,

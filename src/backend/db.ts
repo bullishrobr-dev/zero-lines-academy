@@ -9,7 +9,8 @@
 // dispatches to whichever implementation is available.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { getSupabase, SUPABASE_URL, usernameToEmail, type ProfileRow } from './supabaseClient';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { getSupabase, SUPABASE_URL, supabaseAs, usernameToEmail, type ProfileRow } from './supabaseClient';
 import type { User, UserRole, UserLocation } from './types';
 
 function toUser(p: ProfileRow, managerUsername?: string): User {
@@ -30,8 +31,6 @@ function toUser(p: ProfileRow, managerUsername?: string): User {
 export async function login(username: string, password: string) {
   const sb = getSupabase();
   if (!sb) return { success: false as const, error: 'Database not configured' };
-
-  if (leaving) await Promise.race([leaving, new Promise((r) => setTimeout(r, 5000))]);
 
   const { error } = await sb.auth.signInWithPassword({
     email: usernameToEmail(username),
@@ -59,27 +58,28 @@ export async function login(username: string, password: string) {
     return { success: false as const, error: error.message };
   }
 
-  setSigningOut(false);
   const found = await checkSession();
-  if (found.state === 'unknown') {
-    return { success: false as const, error: 'Cannot reach the server. Check your signal and try again.' };
-  }
-  if (found.state === 'out') return { success: false as const, error: 'Signed in, but no profile found' };
-  return { success: true as const, user: found.user };
+  if (found.state === 'in') return { success: true as const, user: found.user };
+
+  // The password was right and the rest did not arrive. Leave no session behind:
+  // the next opening would let whoever is holding the tablet in on it.
+  logout();
+  return {
+    success: false as const,
+    error:
+      found.state === 'unknown'
+        ? 'Cannot reach the server. Check your signal and try again.'
+        : 'Signed in, but no profile found',
+  };
 }
 
 /* Who is signed in on this phone, so the app can open before the server answers
    and stay open when it cannot. A copy for the screen, not a permission: what a
    person may read or change is decided by the database, every time. */
 const LS_SESSION_USER = 'zl_session_user';
-/* Set the moment somebody signs out, cleared when it has gone through. Without
-   it, closing a shared tablet straight after signing out (or signing out with no
-   signal) left the session in storage, and the next person opened it as them. */
-const LS_SIGNING_OUT = 'zl_signing_out';
 
 export function rememberedUser(): User | null {
   try {
-    if (localStorage.getItem(LS_SIGNING_OUT)) return null;
     const u = JSON.parse(localStorage.getItem(LS_SESSION_USER) || 'null') as Partial<User> | null;
     return u && typeof u.id === 'string' && typeof u.name === 'string' && typeof u.role === 'string'
       ? (u as User)
@@ -98,68 +98,49 @@ export function rememberUser(user: User | null): void {
   }
 }
 
-export function setSigningOut(on: boolean): void {
-  try {
-    if (on) localStorage.setItem(LS_SIGNING_OUT, '1');
-    else localStorage.removeItem(LS_SIGNING_OUT);
-  } catch {
-    /* non-fatal */
-  }
-}
-
 /** Where supabase-js keeps the session. Its own default name, spelled out. */
 const SESSION_KEY = SUPABASE_URL ? `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token` : '';
 
-function storedRefreshToken(): string | null {
-  try {
-    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') as { refresh_token?: string } | null;
-    return s?.refresh_token ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/** A sign-out still talking to the server. Signing in waits for it: the library
- *  clears whatever session it finds when the answer comes back, and that must not
- *  be the next person's. */
-let leaving: Promise<void> | null = null;
-
 /**
- * Ends the session on THIS phone. The library's default ends it everywhere, so
- * signing out of the shop tablet used to sign a seller out of their own phone.
+ * Ends the session on THIS phone, now, signal or no signal.
+ *
+ * By hand, and not with the library's signOut(). That one asks the server first
+ * and then clears whatever session it finds, which goes wrong three ways on a
+ * shop tablet: with no signal nobody was signed out, closing the tablet straight
+ * away left the last seller signed in, and an answer that came back late cleared
+ * the NEXT seller's session. Once the session is out of storage the library has
+ * nothing to work with, and it throws away a refresh that was already on its way.
+ *
+ * `lastWrites` is what still has to be saved as the person who is leaving. It
+ * gets their own way in, so it can take as long as it likes: whoever signs in
+ * meanwhile is not touched. Then the server is told, for this phone only. The
+ * library's default ends every session they have, their own phone included.
  */
-export function logout(): Promise<void> {
-  const run = async () => {
-    const token = storedRefreshToken();
-    try {
-      await getSupabase()?.auth.signOut({ scope: 'local' });
-    } catch {
-      /* no signal: finished by hand below */
-    }
-    // With no signal and a stale session the library gives up and leaves it
-    // behind. Only ever remove the one that was leaving.
-    if (token && storedRefreshToken() === token) localStorage.removeItem(SESSION_KEY);
-    setSigningOut(false);
-  };
-  const mine = run().finally(() => {
-    if (leaving === mine) leaving = null;
-  });
-  leaving = mine;
-  return mine;
-}
-
-/**
- * Finish a sign-out that was cut short last time. By hand, with nothing to wait
- * for, and before the library has read the session.
- */
-export function finishSigningOut(): void {
+export function logout(lastWrites?: (as: SupabaseClient) => Promise<unknown>): void {
+  rememberUser(null);
+  let token: string | undefined;
   try {
-    if (!localStorage.getItem(LS_SIGNING_OUT)) return;
+    const held = localStorage.getItem(SESSION_KEY);
     localStorage.removeItem(SESSION_KEY);
-    setSigningOut(false);
+    token = (JSON.parse(held || 'null') as { access_token?: string } | null)?.access_token;
   } catch {
-    /* non-fatal */
+    // Storage is blocked, so the library is holding the session in memory and
+    // only the library can let go of it.
+    void getSupabase()?.auth.signOut({ scope: 'local' }).catch(() => {});
   }
+  if (!token) return;
+
+  const theirs = token;
+  void (async () => {
+    try {
+      await lastWrites?.(supabaseAs(theirs));
+    } catch {
+      /* their progress is in their vault on this phone */
+    }
+    await getSupabase()?.auth.admin.signOut(theirs, 'local');
+  })().catch(() => {
+    /* no signal: the server's copy runs out by itself, and this phone has none */
+  });
 }
 
 /**
@@ -197,6 +178,23 @@ export async function checkSession(): Promise<SessionCheck> {
   } catch {
     return { state: 'unknown' };
   }
+}
+
+/**
+ * The client, once it is certain it speaks for `userId`.
+ *
+ * With weak signal the session can fail to renew while the next request gets
+ * through, and then the database answers a stranger: "no rows", not an error.
+ * Read as "this seller has nothing yet", that wrote this phone's figures over
+ * whatever they had earned on another one.
+ */
+async function speakingFor(userId: string): Promise<SupabaseClient | null> {
+  const sb = getSupabase();
+  if (!sb) return null;
+  const { data, error } = await sb.auth.getSession();
+  if (error) throw error;
+  if (data.session?.user.id !== userId) throw new Error('no session for this person');
+  return sb;
 }
 
 async function managerUsernameFor(managerId: string | null): Promise<string | undefined> {
@@ -560,29 +558,42 @@ export interface StatsSnapshot {
   quizzesPassed: number;
 }
 
-/** Push this device's figures up so they survive a new phone and rank live. */
-export async function pushStats(userId: string, s: StatsSnapshot): Promise<void> {
-  const sb = getSupabase();
-  if (!sb) return;
-  await sb.from('stats').upsert(
-    {
-      user_id: userId,
-      xp: s.xp,
-      current_streak: s.currentStreak,
-      best_streak: s.bestStreak,
-      last_active_date: s.lastActiveDate,
-      lessons_done: s.lessonsDone,
-      quizzes_passed: s.quizzesPassed,
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'user_id' }
-  );
+/**
+ * Push this device's figures up so they survive a new phone and rank live.
+ *
+ * Never over a bigger number. The database compares, in the same step as the
+ * write, so two phones that are both open cannot take XP off each other. False
+ * means it already holds more than this phone does.
+ */
+export async function pushStats(userId: string, s: StatsSnapshot): Promise<boolean> {
+  const sb = await speakingFor(userId);
+  if (!sb) return false;
+  const row = {
+    user_id: userId,
+    xp: s.xp,
+    current_streak: s.currentStreak,
+    best_streak: s.bestStreak,
+    last_active_date: s.lastActiveDate,
+    lessons_done: s.lessonsDone,
+    quizzes_passed: s.quizzesPassed,
+    updated_at: new Date().toISOString(),
+  };
+  const moved = await sb.from('stats').update(row).eq('user_id', userId).lte('xp', s.xp).select('xp');
+  if (moved.error) throw moved.error;
+  if (moved.data.length) return true;
+
+  // Nothing moved: there is no row yet, or it is ahead of this phone.
+  const made = await sb.from('stats').upsert(row, { onConflict: 'user_id', ignoreDuplicates: true }).select('xp');
+  if (made.error) throw made.error;
+  return made.data.length > 0;
 }
 
+/** Null means the server has no row for them. "Could not ask" throws. */
 export async function pullStats(userId: string): Promise<StatsSnapshot | null> {
-  const sb = getSupabase();
+  const sb = await speakingFor(userId);
   if (!sb) return null;
-  const { data } = await sb.from('stats').select('*').eq('user_id', userId).maybeSingle();
+  const { data, error } = await sb.from('stats').select('*').eq('user_id', userId).maybeSingle();
+  if (error) throw error;
   if (!data) return null;
   const r = data as {
     xp: number;
@@ -616,7 +627,7 @@ export interface ServerRecords {
  * Null means the read failed (offline) — which is different from empty.
  */
 export async function pullRecords(userId: string): Promise<ServerRecords | null> {
-  const sb = getSupabase();
+  const sb = await speakingFor(userId);
   if (!sb) return null;
 
   const [prog, quiz] = await Promise.all([
@@ -704,8 +715,8 @@ export async function getLeaderboard(): Promise<LiveLeaderboardEntry[]> {
 // not (the journal never leaves the phone).
 
 /** Null means the read failed (offline) — different from "no backup yet" ({}). */
-export async function pullDeviceBackup(userId: string): Promise<Record<string, string> | null> {
-  const sb = getSupabase();
+export async function pullDeviceBackup(userId: string, as?: SupabaseClient): Promise<Record<string, string> | null> {
+  const sb = as ?? (await speakingFor(userId));
   if (!sb) return null;
   const { data, error } = await sb
     .from('device_backups')
@@ -722,8 +733,12 @@ export async function pullDeviceBackup(userId: string): Promise<Record<string, s
   return out;
 }
 
-export async function pushDeviceBackup(userId: string, data: Record<string, string>): Promise<void> {
-  const sb = getSupabase();
+export async function pushDeviceBackup(
+  userId: string,
+  data: Record<string, string>,
+  as?: SupabaseClient
+): Promise<void> {
+  const sb = as ?? getSupabase();
   if (!sb) return;
   const { error } = await sb
     .from('device_backups')

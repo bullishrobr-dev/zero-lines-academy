@@ -9,6 +9,10 @@
  *   · a new seller chose a password and landed back on the same empty form, as
  *     if it had not been saved
  *   · signing out of a shared tablet with no signal did not sign out
+ *   · an app opened with no signal wrote its old XP over the bigger number the
+ *     same seller had earned on another phone
+ *   · a sign-in that broke half way let the next person in, with the last one's
+ *     progress and journal on their account
  *
  * This drives the PRODUCTION build, with every request to the database answered
  * here, inside the browser. Nothing leaves the machine: anything that is not this
@@ -48,7 +52,7 @@ const person = (id, username, name, role, location, extra = {}) => ({
 
 /** One phone and one pretend server. */
 async function phone(profiles) {
-  const srv = { profiles, up: true, delay: 0, revoked: false, calls: [], outside: [], stats: [] };
+  const srv = { profiles, up: true, delay: 0, revoked: false, calls: [], outside: [], stats: [], backups: {}, rule: null };
   const browser = await chromium.launch({
     ...(process.env.ZL_CHROME ? { executablePath: process.env.ZL_CHROME } : {}),
     /* Belt and braces: with no proxy and no DNS, a request the route below somehow
@@ -66,14 +70,18 @@ async function phone(profiles) {
     const url = new URL(req.url());
     if (url.origin === BASE || url.protocol === 'data:' || url.protocol === 'blob:') return route.continue();
     if (url.origin !== DB) { srv.outside.push(url.origin); return route.abort(); }
-    if (srv.delay) await new Promise((r) => setTimeout(r, srv.delay));
-    if (!srv.up) return route.abort('internetdisconnected');
+    /** One request going wrong while the rest work: { delay, fail, status }. */
+    const rule = req.method() === 'OPTIONS' ? null : srv.rule?.(url, req);
+    const delay = rule?.delay ?? srv.delay;
+    if (delay) await new Promise((r) => setTimeout(r, delay));
+    if (!srv.up || rule?.fail) return route.abort('internetdisconnected').catch(() => {});
     const say = (status, body, headers = {}) => route.fulfill({
       status, body: body === undefined ? '' : JSON.stringify(body),
       headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*', ...headers },
     }).catch(() => {});
     if (req.method() === 'OPTIONS') return say(200);
     srv.calls.push(`${req.method()} ${url.pathname}${url.search}`);
+    if (rule?.status) return say(rule.status, { message: 'having a bad minute' });
     const data = (() => { try { return req.postDataJSON(); } catch { return null; } })();
     const bearer = (() => { try { return JSON.parse(Buffer.from((req.headers().authorization || '').split('.')[1], 'base64url')).sub; } catch { return null; } })();
     if (url.pathname === '/auth/v1/token') {
@@ -99,7 +107,27 @@ async function phone(profiles) {
       for (const [k, v] of url.searchParams) if (v.startsWith('eq.')) rows = rows.filter((r) => String(r[k]) === v.slice(3));
       return (req.headers().accept || '').includes('pgrst.object') ? (rows[0] ? say(200, rows[0]) : say(406, { code: 'PGRST116', message: 'no rows', details: '0 rows' })) : say(200, rows);
     }
-    if (url.pathname === '/rest/v1/stats' && req.method() === 'GET') return srv.statsDown ? say(500, { message: 'down' }) : say(200, srv.stats);
+    // As the real one: a stranger gets "no rows", and nobody writes for anybody else.
+    const mine = (row) => url.searchParams.get('user_id') === null || url.searchParams.get('user_id') === 'eq.' + row.user_id;
+    if (url.pathname === '/rest/v1/stats') {
+      if (req.method() === 'GET') return srv.statsDown ? say(500, { message: 'down' }) : say(200, bearer ? srv.stats.filter(mine) : []);
+      if (data.user_id !== bearer) return say(403, { code: '42501', message: 'row-level security' });
+      const held = srv.stats.find((x) => x.user_id === bearer);
+      if (req.method() === 'PATCH') {
+        const upTo = Number(url.searchParams.get('xp')?.replace('lte.', '') ?? Infinity);
+        if (!held || held.xp > upTo) return say(200, []);
+        return say(200, [Object.assign(held, data)]);
+      }
+      if (held && (req.headers().prefer || '').includes('ignore-duplicates')) return say(200, []);
+      if (held) Object.assign(held, data); else srv.stats.push({ ...data });
+      return say(201, [data]);
+    }
+    if (url.pathname === '/rest/v1/device_backups') {
+      if (req.method() === 'GET') return say(200, bearer && srv.backups[bearer] && mine({ user_id: bearer }) ? [{ data: srv.backups[bearer] }] : []);
+      if (data.user_id !== bearer) return say(403, { code: '42501', message: 'row-level security' });
+      srv.backups[bearer] = data.data;
+      return say(201, []);
+    }
     return req.method() === 'GET' ? say(200, []) : say(201, []);
   });
   const page = await ctx.newPage();
@@ -110,8 +138,8 @@ async function phone(profiles) {
     while (Date.now() < end) { if ((await at()).startsWith(want)) return true; await page.waitForTimeout(50); }
     return false;
   };
-  const signIn = async (username) => {
-    await page.goto(BASE + '/#/auth');
+  const signIn = async (username, { stay = false } = {}) => {
+    if (!stay) await page.goto(BASE + '/#/auth');
     await page.evaluate(() => localStorage.setItem('zl_language', 'en'));
     const skip = page.getByText(/^Sign in$|Iniciar sesión/i).first();
     if (await page.locator('input').count() < 2) { await skip.waitFor({ timeout: 8000 }).catch(() => {}); await skip.click().catch(() => {}); }
@@ -121,8 +149,28 @@ async function phone(profiles) {
     await page.locator('button').filter({ hasText: /sign in|entrar/i }).last().click();
   };
   /** Close the app and open it again from the icon. */
-  const reopen = async () => { await page.goto('about:blank'); await page.goto(BASE + '/#/home', { waitUntil: 'commit' }); };
-  return { srv, page, at, lands, signIn, reopen, close: async () => { await browser.close(); return srv.outside; } };
+  const reopen = async (hash = '#/home') => { await page.goto('about:blank'); await page.goto(BASE + '/' + hash, { waitUntil: 'commit' }); };
+  const signOut = async () => {
+    await page.goto(BASE + '/#/settings');
+    const b = page.getByRole('button', { name: /sign out|log out/i }).first();
+    await b.waitFor({ timeout: 8000 });
+    await b.click();
+    const sure = page.getByRole('button', { name: /sign out|log out/i }).last();
+    if (!(await at()).startsWith('#/auth')) await sure.click({ timeout: 1500 }).catch(() => {});
+    return lands('#/auth');
+  };
+  const held = (key) => page.evaluate((k) => localStorage.getItem(k), key);
+  const online = () => page.evaluate(() => window.dispatchEvent(new Event('online')));
+  /** Five clean lines to the customer of the day: 30 XP. */
+  const sell = async () => {
+    for (let i = 0; i < 5; i++) {
+      await page.locator('[data-move="100"]').click({ timeout: 8000 });
+      await page.waitForTimeout(500);
+      await page.locator('[role="status"] button.btn-primary').click({ timeout: 8000 });
+      await page.waitForTimeout(300);
+    }
+  };
+  return { srv, page, at, lands, signIn, signOut, reopen, held, online, sell, close: async () => { await browser.close(); return srv.outside; } };
 }
 
 const results = [];
@@ -187,8 +235,16 @@ async function shownTheDoor() {
   await p.signIn('testseller');
   await p.lands('#/home');
   await p.page.waitForTimeout(500);
+  const goStale = () => p.page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.expires_at = 1; localStorage.setItem(k, JSON.stringify(s)); }, SESSION_KEY);
+  await goStale();
+  p.srv.rule = (url) => (url.searchParams.get('grant_type') === 'refresh_token' ? { status: 500 } : null);
+  await p.reopen();
+  await p.page.waitForTimeout(2500);
+  p.srv.rule = null;
+  await p.page.waitForTimeout(5000);
+  check('a server having a bad minute signs nobody out', (await p.at()).startsWith('#/home') && !!(await p.held(SESSION_KEY)), await p.at());
   p.srv.revoked = true;
-  await p.page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.expires_at = 1; localStorage.setItem(k, JSON.stringify(s)); }, SESSION_KEY);
+  await goStale();
   await p.reopen();
   check('a session ended by the server is signed out', await p.lands('#/auth', 10000), await p.at());
   return p.close();
@@ -196,19 +252,10 @@ async function shownTheDoor() {
 
 async function signingOut() {
   const p = await phone([SELLER()]);
-  const out = async () => {
-    await p.page.goto(BASE + '/#/settings');
-    const b = p.page.getByRole('button', { name: /sign out|log out/i }).first();
-    await b.waitFor({ timeout: 8000 });
-    await b.click();
-    const sure = p.page.getByRole('button', { name: /sign out|log out/i }).last();
-    if (!(await p.at()).startsWith('#/auth')) await sure.click({ timeout: 1500 }).catch(() => {});
-    return p.lands('#/auth');
-  };
   await p.signIn('testseller');
   await p.lands('#/home');
   await p.page.waitForTimeout(500);
-  check('signs out', await out(), await p.at());
+  check('signs out', await p.signOut(), await p.at());
   await p.page.waitForTimeout(1500);
   const call = p.srv.calls.find((c) => c.includes('/auth/v1/logout')) || 'no call';
   check('on this phone only, not on every phone they own', call.includes('scope=local'), call);
@@ -221,7 +268,7 @@ async function signingOut() {
   await p.page.goto(BASE + '/#/settings');
   await p.page.evaluate((k) => { const s = JSON.parse(localStorage.getItem(k)); s.expires_at = 1; localStorage.setItem(k, JSON.stringify(s)); }, SESSION_KEY);
   p.srv.up = false;
-  await out();
+  await p.signOut();
   await p.reopen(); // the tablet is closed at once
   await p.page.waitForTimeout(1000);
   p.srv.up = true;
@@ -261,8 +308,121 @@ async function theOwner() {
   return p.close();
 }
 
+const row = (id, xp, extra = {}) => ({ user_id: id, xp, current_streak: 3, best_streak: 9, last_active_date: null, lessons_done: 0, quizzes_passed: 0, ...extra });
+
+async function anotherPhone() {
+  const me = SELLER();
+  const p = await phone([me]);
+  p.srv.stats.push(row(me.id, 2000));
+  await p.signIn('testseller');
+  await p.lands('#/home');
+  await p.page.waitForFunction(() => localStorage.getItem('zl_xp') === '2000', null, { timeout: 8000 }).catch(() => {});
+
+  // They earn 600 more on their own phone, then open this one in the back room.
+  p.srv.stats[0].xp = 2600;
+  p.srv.up = false;
+  await p.reopen();
+  await p.page.waitForTimeout(9500); // the library asks four times before it gives up
+  p.srv.up = true;
+  await p.online();
+  await p.page.waitForFunction(() => localStorage.getItem('zl_xp') === '2600', null, { timeout: 25000 }).catch(() => {});
+  check('opening with no signal never costs XP earned on another phone', p.srv.stats[0].xp === 2600 && (await p.held('zl_xp')) === '2600', `server ${p.srv.stats[0].xp}, phone ${await p.held('zl_xp')}`);
+
+  // Both open at once: the other one is ahead when this one writes.
+  p.srv.stats[0].xp = 3000;
+  await p.page.goto(BASE + '/#/customer');
+  await p.sell();
+  await p.page.waitForTimeout(3000);
+  check('nor does playing on two phones at once', p.srv.stats[0].xp === 3000, `server ${p.srv.stats[0].xp}`);
+  return p.close();
+}
+
+async function sharedTablet() {
+  const anna = person('aaaaaaaa-1111-4111-8111-111111111111', 'anna', 'Anna Alpha', 'employee', 'gibraltar');
+  const bruno = person('bbbbbbbb-1111-4111-8111-111111111111', 'bruno', 'Bruno Beta', 'employee', 'gibraltar');
+  const p = await phone([anna, bruno]);
+  p.srv.stats.push(row(anna.id, 1500), row(bruno.id, 40));
+  const xpIs = (n) => p.page.waitForFunction((x) => localStorage.getItem('zl_xp') === x, String(n), { timeout: 8000 }).then(() => true, () => false);
+  await p.signIn('anna');
+  await p.lands('#/home');
+  await xpIs(1500);
+  const diary = JSON.stringify([{ id: 'hers', date: '2026-12-01', type: 'stop', outcome: 'walked', note: 'private to anna', timestamp: Date.UTC(2026, 11, 1) }]);
+  await p.page.evaluate((d) => localStorage.setItem('zl_street_tracker', d), diary);
+
+  p.srv.up = false;
+  await p.reopen();
+  await p.page.waitForTimeout(1500);
+  await p.signOut();
+  await p.page.waitForTimeout(800);
+  await p.signIn('bruno', { stay: true });
+  await p.page.waitForTimeout(1500);
+  p.srv.up = true;
+  await p.online();
+  await p.page.waitForTimeout(4000);
+  check('the last seller does not come back by themselves', (await p.at()).startsWith('#/auth'), await p.at());
+
+  p.srv.rule = (url) => (url.pathname === '/rest/v1/profiles' ? { fail: true } : null);
+  await p.signIn('bruno');
+  await p.page.getByText(/cannot reach the server/i).waitFor({ timeout: 20000 }).catch(() => {});
+  p.srv.rule = null;
+  await p.reopen();
+  await p.page.waitForTimeout(2500);
+  check('a sign-in that broke half way lets nobody in', (await p.at()).startsWith('#/auth'), await p.at());
+
+  await p.signIn('bruno');
+  await p.lands('#/home');
+  const his = await xpIs(40);
+  await p.page.waitForTimeout(2500);
+  const journal = (await p.held('zl_street_tracker')) || '';
+  check('and nobody gets the last one\'s XP or journal', his && !journal.includes('private to anna') && p.srv.stats[1].xp === 40, `phone ${await p.held('zl_xp')}, server ${p.srv.stats[1].xp}`);
+
+  // Bruno's sign-out is still on its way when Anna is already in.
+  p.srv.rule = (url) => (url.pathname === '/auth/v1/logout' ? { delay: 4000 } : null);
+  await p.signOut();
+  await p.signIn('anna', { stay: true });
+  const inNow = await p.lands('#/home');
+  await p.page.waitForTimeout(5500);
+  const whose = JSON.parse((await p.held(SESSION_KEY)) || '{}').user?.id;
+  check('a slow sign-out does not sign out the next seller', inNow && whose === anna.id, `in ${inNow}, session ${whose}`);
+  check('who has their own journal back', ((await p.held('zl_street_tracker')) || '').includes('private to anna'));
+  return p.close();
+}
+
+async function theLink() {
+  const fresh = { ...SELLER(), must_change_password: true };
+  const p = await phone([fresh]);
+  await p.page.goto(BASE + '/#/auth');
+  const link = await p.page.evaluate(() => {
+    const n = new Date();
+    const day = Math.round((Date.UTC(n.getFullYear(), n.getMonth(), n.getDate()) - Date.UTC(2026, 11, 23)) / 864e5) + 1;
+    return `#/customer?d=${day}&vs=100&by=Tom&t=zzzz`;
+  });
+  await p.reopen(link);
+  await p.lands('#/auth');
+  await p.page.evaluate(() => localStorage.setItem('zl_language', 'en'));
+  await p.signIn('testseller', { stay: true });
+  await p.lands('#/set-password');
+  const boxes = p.page.locator('form input:not([hidden])');
+  await p.page.waitForTimeout(600);
+  await boxes.nth(0).fill('a-new-password', { timeout: 5000 });
+  await boxes.nth(1).fill('a-new-password', { timeout: 5000 });
+  await p.page.locator('form button[type=submit]').click({ timeout: 5000 });
+  const there = await p.lands('#/customer');
+  const tom = await p.page.getByText(/Tom/).first().waitFor({ timeout: 5000 }).then(() => true, () => false);
+  check('a colleague\'s link survives signing in and choosing a password', there && tom, `at ${await p.at()}, Tom ${tom}`);
+  await p.sell();
+  const saved = async () => { for (let i = 0; i < 40; i++) { if (p.srv.stats[0]?.xp === 30) return true; await p.page.waitForTimeout(200); } return false; };
+  check('and what they earn from it reaches the server', await saved(), JSON.stringify(p.srv.stats));
+
+  await p.signOut();
+  fresh.must_change_password = false;
+  await p.signIn('testseller', { stay: true });
+  check('signing out does not leave the next seller on the last one\'s screen', await p.lands('#/home'), await p.at());
+  return p.close();
+}
+
 const ONLY = process.env.ZL_ONLY;
-const blocks = { newSeller, reopening, shownTheDoor, signingOut, theOwner };
+const blocks = { newSeller, reopening, shownTheDoor, signingOut, theOwner, anotherPhone, sharedTablet, theLink };
 const outside = (await Promise.all(Object.entries(blocks).filter(([k]) => !ONLY || ONLY === k).map(([k, f]) => f().catch((e) => { check(k, false, e.message.split('\n').slice(0, 4).join(' | ')); return []; })))).flat();
 check('nothing was sent anywhere real', !outside.length, [...new Set(outside)].join(', '));
 server.close();

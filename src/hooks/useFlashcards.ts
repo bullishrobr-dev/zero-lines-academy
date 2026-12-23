@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
 import { flashcards, categories, type Flashcard } from '../data/flashcards';
+import { isStillRunning } from '../utils/streak';
 
 // ── Types ───────────────────────────────────────────────────────────────────
 
@@ -230,7 +231,7 @@ function applyReview(
   let currentStreak = state.currentStreak;
   let lastStudyDate = state.lastStudyDate;
   if (lastStudyDate !== today) {
-    if (lastStudyDate === addDays(today, -1)) currentStreak += 1;
+    if (isStillRunning(lastStudyDate, today)) currentStreak += 1;
     else currentStreak = 1;
     lastStudyDate = today;
   }

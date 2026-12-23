@@ -30,6 +30,7 @@ import { useAuthContext } from '../contexts/AuthContext';
 import { useProgress } from './useProgress';
 import { isDatabaseConfigured } from '../backend/supabaseClient';
 import * as db from '../backend/db';
+import { runOf } from '../utils/streak';
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -461,20 +462,8 @@ function useStreetTrackerState() {
   }, [xpAwards]);
 
   const getStreak = useCallback((): number => {
-    const active = new Set(sessions.map((s) => s.date));
-    if (active.size === 0) return 0;
-
-    // Today counts if there is activity; otherwise a streak can still be alive
-    // from yesterday (the shift may not have started yet).
-    let offset = active.has(getTodayKey()) ? 0 : 1;
-    if (!active.has(daysAgoKey(offset))) return 0;
-
-    let streak = 0;
-    while (active.has(daysAgoKey(offset))) {
-      streak++;
-      offset++;
-    }
-    return streak;
+    // The same rule as the streak on Home: days off do not end it.
+    return runOf(sessions.map((s) => s.date), getTodayKey());
   }, [sessions]);
 
   return {

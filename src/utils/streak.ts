@@ -20,6 +20,18 @@ function daysBetween(from: string, to: string): number {
   return Math.round((utc(to) - utc(from)) / 86_400_000);
 }
 
+/** How many days are in the run that reaches `today`. Days off are not counted. */
+export function runOf(days: Iterable<string>, today: string): number {
+  let count = 0;
+  let next = today;
+  for (const day of [...new Set(days)].sort().reverse()) {
+    if (!isStillRunning(day, next)) break;
+    count++;
+    next = day;
+  }
+  return count;
+}
+
 /** Is a run last counted on `last` still going on `today`? */
 export function isStillRunning(last: string | null | undefined, today: string): boolean {
   if (!last) return false;

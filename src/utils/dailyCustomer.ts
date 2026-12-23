@@ -122,12 +122,29 @@ export function firstName(name: string): string {
   return (name.trim().split(/\s+/)[0] ?? '').replace(/[^\p{L}\p{M}'’-]/gu, '').slice(0, 16);
 }
 
+/**
+ * Four letters that are the same every time for the same person, so your own link
+ * is not a challenge and one from somebody with your name is. It says nothing
+ * about who they are.
+ */
+export function challengeTag(userId: string): string {
+  let h = 2166136261;
+  for (const ch of userId) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
+  return (h >>> 0).toString(36).padStart(4, '0').slice(-4);
+}
+
 /** What goes on the end of the link. */
-export function challengeQuery(day: number, by: string, paid: number | null): string {
+export function challengeQuery(day: number, by: string, paid: number | null, userId = ''): string {
   const q = new URLSearchParams({ d: String(day), vs: String(paid ?? 0) });
   const name = firstName(by);
   if (name) q.set('by', name);
+  if (userId) q.set('t', challengeTag(userId));
   return q.toString();
+}
+
+/** Did this person send this link themselves? */
+export function isOwnChallenge(search: string, userId: string): boolean {
+  return new URLSearchParams(search).get('t') === challengeTag(userId);
 }
 
 /**

@@ -37,7 +37,7 @@ import { useCurrency } from '../utils/currency';
 import { haptic } from '../utils/haptics';
 import {
   BEATS, bestPrice, challengeQuery, costliestBeat, firstName, hasWalked, isOver, moveOrder,
-  pricePaid, readChallenge, revealSteps, squares, xpFor, type Challenge, type Score,
+  isOwnChallenge, pricePaid, readChallenge, revealSteps, squares, xpFor, type Challenge, type Score,
 } from '../utils/dailyCustomer';
 import RushCard from '../components/RushCard';
 import XPToast from '../components/XPToast';
@@ -92,7 +92,7 @@ const COPY = {
     of: 'de',
     verdict: { 100: 'Esa es.', 50: 'No está mal, pero te cuesta.', 0: 'Con esa frase pierdes la venta.' },
     say: 'Mejor di esto',
-    lastLife: (n: string) => `En la calle ya se habría acabado. Aquí ${n} te da otra, solo una, y te cuesta.`,
+    lastLife: (n: string) => `En la calle ya se habría acabado. Aquí ${n} te da otra oportunidad, solo una, y te cuesta.`,
     saved: 'Casi se te escapa. Alguien del equipo ha salvado la venta, pero no a tu precio.',
     gone: (n: string) => `Una frase floja de más. ${n} se ha ido.`,
     next: 'Siguiente',
@@ -101,7 +101,7 @@ const COPY = {
     walked: (n: string) => `${n} se ha ido`,
     forTwo: 'por dos',
     perfect: (n: string) => `Nadie le saca más que eso a ${n}. Partida limpia.`,
-    left: (left: string, n: string, best: string) => `Te has dejado ${left} en la mesa. ${n} daba para ${best}.`,
+    left: (left: string, n: string, best: string) => `Te has dejado ${left} por el camino. ${n} daba para ${best}.`,
     manager: 'Y encima has tenido que llamar al encargado.',
     wasGood: (n: string, best: string) => `${n} daba para ${best}. Con quien venga ahora empiezas de cero, así que a por ello.`,
     handover: (n: string) => `Ahora pasa a ${n} al upseller. Tu trabajo acaba en la jeringa.`,
@@ -390,8 +390,8 @@ export default function DailyCustomerPage() {
   const { search } = useLocation();
   useEffect(() => {
     const sent = readChallenge(search, day, customer);
-    if (sent && sent.by !== me) takeOn(sent);
-  }, [search, day, customer, me, takeOn]);
+    if (sent && !isOwnChallenge(search, user?.id ?? '')) takeOn(sent);
+  }, [search, day, customer, user?.id, takeOn]);
 
   /* Practice runs on its own scores and never touches the saved ones. `round`
      reshuffles the lines, so it is the words you remember and not the position. */
@@ -427,7 +427,7 @@ export default function DailyCustomerPage() {
        be there anyway. The toast waits for the reveal. */
     if (isOver(next)) {
       const xp = xpFor(customer, pricePaid(customer, next));
-      if (progress.awardXP('customer', xp, 'Customer of the Day')) owedXP.current = xp;
+      if (progress.awardXP('customer', xp, 'Customer of the Day', game.today)) owedXP.current = xp;
     }
   };
 
@@ -475,7 +475,7 @@ export default function DailyCustomerPage() {
       `Zero Lines · ${c.title} ${isEs ? 'n.º ' : '#'}${day}`,
       `${customer.name}, ${from}. ${isEs ? customer.storyEs : customer.story}`,
       `${squares(scores)} ${paid === null ? c.shareWalk : `${price(paid)}. ${c.shareAsk}`}`,
-      appLink(`/customer?${challengeQuery(day, me, paid)}`),
+      appLink(`/customer?${challengeQuery(day, me, paid, user?.id)}`),
     ].join('\n\n');
     if (navigator.share) {
       try {

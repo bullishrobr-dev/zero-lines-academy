@@ -109,6 +109,8 @@ export function useDailyCustomer() {
 
   return {
     day,
+    /** The date this customer belongs to, whatever the clock says by the end. */
+    today,
     customer,
     scores,
     isDone: isOver(scores),

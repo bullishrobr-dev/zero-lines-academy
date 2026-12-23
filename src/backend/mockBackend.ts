@@ -127,7 +127,7 @@ export async function login(username: string, password: string): Promise<LoginRe
 
 export function logout(): void {
   if (isDatabaseConfigured) {
-    void db.logout();
+    db.logout();
     return;
   }
   try {

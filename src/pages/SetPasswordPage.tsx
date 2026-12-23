@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useState, useCallback } from 'react';
-import { useNavigate, Navigate } from 'react-router-dom';
+import { useLocation, useNavigate, Navigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, ArrowRight, ArrowLeft, Loader2, AlertCircle, ShieldCheck } from 'lucide-react';
 import { useAuthContext } from '../contexts/AuthContext';
@@ -72,6 +72,8 @@ export default function SetPasswordPage() {
   const c = COPY[language === 'es' ? 'es' : 'en'];
 
   const forced = !!user?.mustChangePassword;
+  /** Where they were going when they were stopped here. See RequireAuth in App.tsx. */
+  const from = (useLocation().state as { from?: string } | null)?.from ?? '/home';
 
   const [password, setPassword] = useState('');
   const [again, setAgain] = useState('');
@@ -98,9 +100,9 @@ export default function SetPasswordPage() {
       // guard in App.tsx sent every new seller straight back to this form, empty,
       // as if the password they had just chosen had not been saved.
       refreshUser({ mustChangePassword: false });
-      navigate(forced ? '/home' : '/profile', { replace: true });
+      navigate(forced ? from : '/profile', { replace: true });
     },
-    [busy, password, again, c.tooShort, c.mismatch, refreshUser, navigate, forced]
+    [busy, password, again, c.tooShort, c.mismatch, refreshUser, navigate, forced, from]
   );
 
   // Without a database there is nowhere to save a password to.

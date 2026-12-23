@@ -19,6 +19,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useEffect } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { isDatabaseConfigured } from '@/backend/mockBackend';
 import * as db from '@/backend/db';
 import { BACKUP_KEYS, collect, fillMissing, type Snapshot } from '@/utils/deviceVault';
@@ -36,14 +37,18 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
  * Merge this phone's keys over the server's copy and write it, if anything
  * changed. Resolves true when the server now holds this phone's state.
  */
-export async function backUpNow(userId: string, local: Snapshot = collect(BACKUP_KEYS)): Promise<boolean> {
+export async function backUpNow(
+  userId: string,
+  local: Snapshot = collect(BACKUP_KEYS),
+  as?: SupabaseClient
+): Promise<boolean> {
   if (!isDatabaseConfigured || !userId) return false;
   try {
-    const server = await db.pullDeviceBackup(userId);
+    const server = await db.pullDeviceBackup(userId, as);
     if (server === null) return false; // could not read it, so do not overwrite it
     const merged: Snapshot = { ...server, ...local };
     if (JSON.stringify(merged) === JSON.stringify(server)) return true;
-    await db.pushDeviceBackup(userId, merged);
+    await db.pushDeviceBackup(userId, merged, as);
     return true;
   } catch {
     return false;

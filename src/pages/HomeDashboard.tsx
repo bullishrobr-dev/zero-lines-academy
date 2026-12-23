@@ -311,7 +311,11 @@ export default function HomeDashboard() {
      first-day track, then the two tools for the floor, and nothing else until
      they have scored a point. Everybody else loses the track once tier 1 is
      behind them. */
-  const isNew = totalXP === 0 && lessonsCompleted === 0;
+  const isBlank = totalXP === 0 && lessonsCompleted === 0;
+  /* Blank and new are not the same: a seller of two years on a new phone is blank
+     until the server answers. Until then they get the customer and the tools,
+     which are right for both, and nobody is told it is their first day. */
+  const isNew = isBlank && progress.isKnown;
   const isBeginner = progress.getTierCompletion(1) < 100;
 
   /* ── Time of day drives both the greeting and the hero wash ── */
@@ -471,7 +475,7 @@ export default function HomeDashboard() {
                 an inert <div> and did nothing when tapped. It is a readout, so it
                 reads out: 0, in the same place and the same shape as every other
                 value it can hold. */}
-            {!isNew && (
+            {!isBlank && (
             <div
               className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 ${
                 currentStreak > 0
@@ -502,7 +506,7 @@ export default function HomeDashboard() {
 
           {/* Today's single most important action. For somebody new that is the
               customer, and it is the next thing on the screen. */}
-          {!isNew && (
+          {!isBlank && (
           <>
           <motion.button
             whileTap={{ scale: 0.98 }}
@@ -565,7 +569,7 @@ export default function HomeDashboard() {
              screen that is different every time somebody opens it. ── */}
         <motion.section variants={itemVariants}>
           <DailyCustomerCard />
-          {!isNew && (
+          {!isBlank && (
             <div className="mt-3">
               <RushCard />
             </div>
@@ -573,7 +577,7 @@ export default function HomeDashboard() {
         </motion.section>
 
         {/* ── First-day track ── */}
-        {isBeginner && (
+        {isBeginner && (isNew || !isBlank) && (
           <motion.section variants={itemVariants}>
             <button
               onClick={() => navigate('/first-day')}
@@ -633,7 +637,7 @@ export default function HomeDashboard() {
           </motion.button>
         </motion.section>
 
-        {!isNew && (
+        {!isBlank && (
         <>
         {/* ── The journal, read back. Renders nothing until there is a real
              pattern to point at — see the note in BiggestLeak.tsx. ── */}

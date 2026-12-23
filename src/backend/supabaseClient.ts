@@ -60,6 +60,20 @@ export const isDatabaseConfigured = Boolean(SUPABASE_URL && SUPABASE_ANON_KEY);
 
 let client: SupabaseClient | null = null;
 
+/**
+ * "Ask me later" is not "no".
+ *
+ * When a session is due for renewal and the server answers 429 or 500, the
+ * library takes it as a refusal and throws the session away, and the seller is
+ * at the password screen because the server had a bad minute. It does know that
+ * a 503 means try again, so that is what it is told.
+ */
+const patientFetch: typeof fetch = async (input, init) => {
+  const res = await fetch(input, init);
+  const renewing = typeof input === 'string' && input.includes('grant_type=refresh_token');
+  return renewing && (res.status === 429 || res.status === 500) ? new Response(null, { status: 503 }) : res;
+};
+
 /** The live client, or null when the database has not been configured yet. */
 export function getSupabase(): SupabaseClient | null {
   if (!isDatabaseConfigured) return null;
@@ -71,9 +85,19 @@ export function getSupabase(): SupabaseClient | null {
         // The app uses HashRouter, so there is no path-based callback to parse.
         detectSessionInUrl: false,
       },
+      global: { fetch: patientFetch },
     });
   }
   return client;
+}
+
+/**
+ * A client that speaks with one access token and nothing else: it has no session,
+ * stores nothing and never refreshes. For the last writes of somebody who has
+ * just signed out, see logout() in db.ts.
+ */
+export function supabaseAs(accessToken: string): SupabaseClient {
+  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY, { accessToken: async () => accessToken });
 }
 
 // ── Row shapes, mirroring supabase/schema.sql ───────────────────────────────

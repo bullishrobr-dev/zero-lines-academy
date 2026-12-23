@@ -42,6 +42,10 @@ export function getSupabase(): SupabaseClient | null {
   return null;
 }
 
+export function supabaseAs(): SupabaseClient {
+  throw new Error('there is no database in the test build');
+}
+
 export interface ProfileRow {
   id: string;
   username: string;

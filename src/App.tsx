@@ -113,13 +113,17 @@ function RequireAuth({ children }: { children: ReactElement }) {
   const routerLocation = useRouterLocation();
 
   if (isLoading) return <LoadingScreen />;
-  if (!isAuthenticated) {
-    // Remember where they were headed so sign-in can return them there.
-    return <Navigate to="/auth" replace state={{ from: routerLocation.pathname + routerLocation.search }} />;
-  }
+  /* A "beat me" link from a colleague is worth coming back to after signing in,
+     and after choosing a password. Nothing else is: on a shared tablet it would
+     drop the next seller on the screen the last one signed out from. */
+  const sentTo =
+    routerLocation.pathname === '/customer' && routerLocation.search
+      ? { from: routerLocation.pathname + routerLocation.search }
+      : null;
+  if (!isAuthenticated) return <Navigate to="/auth" replace state={sentTo} />;
   /* Somebody else picked the password they are using — their account was just
      made, or an admin reset it. Nothing else opens until they replace it. */
-  if (user?.mustChangePassword) return <Navigate to="/set-password" replace />;
+  if (user?.mustChangePassword) return <Navigate to="/set-password" replace state={sentTo} />;
   return children;
 }
 
@@ -151,8 +155,9 @@ function RootRoute() {
 
 function AuthRoute() {
   const { isAuthenticated, isLoading } = useAuthContext();
+  const { from } = (useRouterLocation().state as { from?: string } | null) ?? {};
   if (isLoading) return <LoadingScreen />;
-  return isAuthenticated ? <Navigate to="/home" replace /> : <AuthPage />;
+  return isAuthenticated ? <Navigate to={from ?? '/home'} replace /> : <AuthPage />;
 }
 
 /**

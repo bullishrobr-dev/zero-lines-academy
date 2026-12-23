@@ -527,7 +527,13 @@ clear no from the server (account removed, session ended) signs anybody out. No
 signal is not a no.
 
 Signing out is the opposite: it always works, with no signal too, and only on the
-phone in their hand.
+phone in their hand. `logout()` takes the session off the phone by hand, at once,
+and tells the server afterwards. Do not swap it for the library's `signOut()`: that
+one waits for the server, and a late answer used to sign out the next seller.
+
+**The server's XP never goes down because of a phone.** `pushStats()` only writes
+over a smaller number, and nothing is written until the server has been read as that
+person. A phone opened with no signal once wrote its old figure over a bigger one.
 
 `npm run build && npm run test:session` proves all of it against a pretend server
 inside the browser. `test:smoke` cannot, because the test build has no sign-in: a

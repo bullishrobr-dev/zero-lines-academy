@@ -21,7 +21,7 @@ import {
 import * as backend from '../backend/mockBackend';
 import * as db from '../backend/db';
 import type { User } from '../backend/types';
-import { claimDeviceFor, clearPerUserState, releaseDeviceFrom } from '../utils/deviceVault';
+import { BACKUP_KEYS, claimDeviceFor, clearPerUserState, collect, releaseDeviceFrom } from '../utils/deviceVault';
 import { backUpNow, restoreFromCloud } from '../hooks/useCloudBackup';
 
 /** The roster no longer stores passwords on the user object at all. */
@@ -68,13 +68,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [isLoading, setIsLoading] = useState(backend.isDatabaseConfigured && !user);
   /** Bumped on every sign-in and sign-out, so a slow answer cannot undo a newer one. */
   const authGeneration = useRef(0);
+  /** Somebody is typing their way in. Half a sign-in is not an answer to anything. */
+  const signingIn = useRef(false);
 
   /** Ask the server who this is. "Could not ask" changes nothing on screen. */
   const recheck = useCallback(async (): Promise<db.SessionCheck['state']> => {
+    if (signingIn.current) return 'unknown';
     const generation = authGeneration.current;
     const found = await db.checkSession();
     if (authGeneration.current !== generation || found.state === 'unknown') return 'unknown';
     const now = found.state === 'in' ? found.user : null;
+    /* The figures on this phone have to belong to whoever is on the screen, and
+       this is a way in like any other. When the server has ended the session they
+       are put away, so the next person on a shared tablet starts clean. */
+    const was = db.rememberedUser();
+    if (now) claimDeviceFor(now.id);
+    else if (was) releaseDeviceFrom(was.id);
     db.rememberUser(now);
     // Same person, nothing changed: keep the object, so nothing re-renders.
     setUser((was) => (JSON.stringify(was) === JSON.stringify(now) ? was : now));
@@ -83,10 +92,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!backend.isDatabaseConfigured) return;
-    // A sign-out that never finished (no signal, or the tablet was closed) is
-    // finished first, before anybody can be let back in on that session.
-    db.finishSigningOut();
-
     let settled = false;
     let asking = false;
 
@@ -132,8 +137,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    */
   const login = useCallback(async (username: string, password: string) => {
     authGeneration.current++;
-    const result = await backend.login(username, password);
-    if (result.success && result.user) {
+    signingIn.current = true;
+    try {
+      const result = await backend.login(username, password);
+      if (!result.success || !result.user) return { success: false, error: result.error };
       // Bring back whatever this person had on this phone, then fill anything
       // still missing (new phone, reinstall) from their backup — before the
       // screens read storage, so they open on the restored figures.
@@ -143,37 +150,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setIsLoading(false);
       setUser(result.user);
       return { success: true };
+    } finally {
+      signingIn.current = false;
     }
-    return { success: false, error: result.error };
   }, []);
 
-
   const logout = useCallback(() => {
+    authGeneration.current++;
     const leaving = user?.id;
-    if (backend.isDatabaseConfigured) {
-      db.rememberUser(null);
-      db.setSigningOut(true);
-    }
-    if (!leaving) {
+    if (leaving) {
+      // Copied before it is put away, because the backup is sent afterwards.
+      const progress = collect(BACKUP_KEYS);
+      // The phone's copy goes into their own vault, so the next person on a
+      // shared tablet starts clean, and nothing is deleted.
+      releaseDeviceFrom(leaving);
+      if (backend.isDatabaseConfigured) db.logout((as) => backUpNow(leaving, progress, as));
+      else backend.logout();
+    } else {
       backend.logout();
-      setUser(null);
-      return;
     }
-    // Back up while the session can still write, then sign out. The phone's
-    // copy is put away under its owner first, so the screen clears at once and
-    // the next person on a shared tablet starts clean — but nothing is deleted.
-    const pending = Promise.race([
-      backUpNow(leaving),
-      new Promise((r) => setTimeout(r, 4000)), // no signal: sign out anyway
-    ]);
-    releaseDeviceFrom(leaving);
     setUser(null);
-    const generation = ++authGeneration.current;
-    void pending.finally(() => {
-      // If somebody signed in while that was in flight, the sign-out would end
-      // THEIR session. Only finish it if nothing has happened since.
-      if (authGeneration.current === generation) backend.logout();
-    });
   }, [user]);
 
   const refreshUser = useCallback(
