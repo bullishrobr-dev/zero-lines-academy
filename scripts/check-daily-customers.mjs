@@ -15,6 +15,8 @@
  *   · every string has its Spanish twin, because the other parity check reads
  *     lessons.ts and has never heard of this file;
  *   · no price is typed. One rung moves, every customer moves with it;
+ *   · the bottom number never comes out of the seller's mouth alone, unless the
+ *     line is the one marked wrong;
  *   · and the ladder: a clean game pays the best price, each soft line costs
  *     exactly one rung, two bad lines and they are gone.
  */
@@ -105,6 +107,24 @@ for (const f of ['data/dailyRoster.ts', 'data/dailyCustomers.ts']) {
     if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
     if (/\{currency\}\s*\d|[€£$]\s*\d|\d\s*[€£]/.test(line)) bad.push(`${f}:${i + 1} types a price by hand`);
   });
+}
+
+// ── The bottom number comes with a manager ─────────────────────────────────
+/* check-floor-needs-a-manager reads lessons and quizzes, and has never heard of
+   a "move". Planting "between us, it's yours for the floor" as the BEST line in
+   here went straight through all of them. The wrong line may say it, because
+   that is how a seller learns to refuse it; what we then tell them may not. */
+const floorPrice = new RegExp(`\\{currency\\}${SYRINGE_LADDER.floor}\\b`);
+const manager = { '': /manager/i, Es: /encargad[oa]/i };
+for (const [id, beats] of Object.entries(DAILY_BEATS)) {
+  beats.forEach((b, i) => b.moves.forEach((m) => {
+    for (const [es, who] of Object.entries(manager)) {
+      for (const k of m.score === 0 ? ['feedback'] : ['text', 'feedback']) {
+        const said = m[k + es] ?? '';
+        if (floorPrice.test(said) && !who.test(said)) bad.push(`${id}[${i}] (${m.score}).${k + es} gives the floor away with no manager`);
+      }
+    }
+  }));
 }
 
 // ── The money ──────────────────────────────────────────────────────────────

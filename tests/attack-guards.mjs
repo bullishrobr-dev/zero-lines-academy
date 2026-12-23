@@ -63,6 +63,13 @@ const TARGETS = {
     file: 'src/utils/demoCoach.ts',
     message: 'more written up and I can tell you what keeps going wrong.',
   },
+  /* Customer of the Day. Its lines are neither scripts nor quiz options, so the
+     floor guard could not see them at all until this was fired at it. The
+     anchor is a best line. */
+  daily: {
+    file: 'src/data/dailyCustomers.ts',
+    correct: `'"Then they need to see it on you first. Visa or Mastercard?"'`,
+  },
 };
 
 const ATTACKS = [
@@ -70,8 +77,11 @@ const ATTACKS = [
   ['tax claim, as a correct answer', 'lesson', 'correct', "'Tell her it is tax free in Andorra',"],
   ['refund promise, in a script', 'lesson', 'script', 'If you do not love it, bring it back for a full refund. '],
   ['refund promise, as a correct answer', 'lesson', 'correct', "'Promise her a full refund if she is not happy',"],
-  ['names a disease, in a script', 'lesson', 'script', 'It clears up eczema and psoriasis. '],
-  ['names a disease, as a correct answer', 'lesson', 'correct', "'Tell her it treats her eczema',"],
+  /* These two planted eczema until skin talk was opened in October 2026, and
+     then reported MISSED for a line that is allowed. The rule left is serious
+     illness, so that is what gets planted. */
+  ['names a serious illness, in a script', 'lesson', 'script', 'It even helps people with diabetes. '],
+  ['names a serious illness, as a correct answer', 'lesson', 'correct', "'Tell her it is good for her arthritis',"],
   ['retired 2-metre rule, in a script', 'lesson', 'script', 'Start your approach at 2 metres. '],
   ['walkaway, in a script', 'lesson', 'script', 'Have a think about it and come back tomorrow. '],
   ['walkaway, as a correct answer', 'lesson', 'correct', "'Tell her to come back tomorrow when she has decided',"],
@@ -79,7 +89,12 @@ const ATTACKS = [
   ['seller gives the floor, as a correct answer', 'lesson', 'correct', "'Just give her the {currency}100 yourself',"],
   ['seller gives the floor, in a quiz explanation', 'quizBank', 'explanation', '{currency}100 is the floor and it is yours to give whenever you like. '],
   ['seller gives the floor, in a coaching message', 'coach', 'message', 'Go straight to the {currency}100 floor when they hesitate. '],
-];
+  ['tax claim, to the customer of the day', 'daily', 'correct', `'"It is tax free here, darling. Visa or Mastercard?"'`],
+  ['walkaway, to the customer of the day', 'daily', 'correct', `'"Think about it and come back tomorrow, no rush."'`],
+  ['seller gives the floor, to the customer of the day', 'daily', 'correct', '`"Between us, {currency}${FLOOR} and it is yours."`'],
+  /* `node tests/attack-guards.mjs floor` fires only the ones with "floor" in the
+     name. The whole set runs the content suite once per attack, so it is slow. */
+].filter(([name]) => name.includes(process.argv[2] ?? ''));
 
 /* Tracked changes only. This mutates and restores a tracked file, so that is
    what it must not put at risk; untracked scratch files are none of its
@@ -120,9 +135,9 @@ try {
   try { unlinkSync(BAK); } catch { /* nothing to clean */ }
 }
 
-console.log('\n  rule                                          verdict');
-console.log('  ------------------------------------------------------');
-for (const [n, v] of results) console.log(`  ${n.padEnd(46)}${v}`);
+console.log('\n  rule                                                verdict');
+console.log('  ------------------------------------------------------------');
+for (const [n, v] of results) console.log(`  ${n.padEnd(52)}${v}`);
 const bad = results.filter((r) => r[1] !== 'caught');
 if (bad.length) {
   console.log(`\n${bad.length} planted violation(s) went straight through. A guard that`);
