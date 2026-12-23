@@ -124,6 +124,16 @@ if (execSync('git diff --name-only && git diff --cached --name-only', { encoding
   process.exit(1);
 }
 
+/* "Caught" means the suite went red. If it was red before anything was planted,
+   every attack looks caught and not one of them was tested. */
+try {
+  execSync('npm run check:content', { stdio: 'pipe' });
+} catch (e) {
+  console.log('Refusing to run: check:content already fails with nothing planted.\n');
+  console.log(String(e.stdout).trim().split('\n').slice(-8).join('\n'));
+  process.exit(1);
+}
+
 const results = [];
 let current = null;
 try {

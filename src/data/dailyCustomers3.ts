@@ -304,9 +304,9 @@ export const BATCH_3: Record<string, DailyBeats> = {
     {
       place: 'partner',
       scene: 'He is holding the box with both hands. Jan is in the shoe shop across the way.',
-      sceneEs: 'Tiene la caja cogida con las dos manos. Jan está en la zapatería de enfrente.',
+      sceneEs: 'Tiene la caja cogida con las dos manos. Su mujer, Jan, está en la zapatería de enfrente.',
       question: '"And how much do I tell the wife?"',
-      questionEs: '"¿Y cuánto le digo yo a mi mujer?"',
+      questionEs: '"¿Y a ella cuánto le digo que es?"',
       moves: [
         {
           text: '"Nothing. Just stand in front of her and wait. She\'ll be the one asking how much."',
@@ -1468,7 +1468,7 @@ export const BATCH_3: Record<string, DailyBeats> = {
   ],
 
   // ═══ 37 ══════════════════════════════════════════════════════════════════
-  lorna: [
+  lynda: [
     {
       place: 'stop',
       scene: 'Outside, arms folded, comparing your window with the one in her head.',
@@ -1751,12 +1751,12 @@ export const BATCH_3: Record<string, DailyBeats> = {
           feedbackEs: 'Lo impreciso la pone nerviosa. Ahora mira el reloj, y no la línea.',
         },
         {
-          text: '"If you\'re in a hurry I can do a quick one. You won\'t see as much, but you\'ll get an idea."',
-          textEs: '"Si tienes prisa te hago una rapidita. Se nota menos, pero te haces una idea."',
+          text: '"If you\'re in a hurry I can do the short version. You won\'t see as much, but you\'ll get an idea."',
+          textEs: '"Si tienes prisa te hago la versión corta. Se nota menos, pero te haces una idea."',
           score: 0,
           reply: 'She gets an idea. The idea is "not much".',
           replyEs: 'Se hace una idea. La idea es "regular".',
-          feedback: 'There is no quick version of sixty seconds. You spoiled your own demo to be polite.',
+          feedback: 'There is no short version of sixty seconds. You spoiled your own demo to be polite.',
           feedbackEs: 'No existe la versión corta de sesenta segundos. Te has cargado tu demo por educación.',
         },
       ],
