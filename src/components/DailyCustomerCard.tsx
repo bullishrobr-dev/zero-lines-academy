@@ -23,6 +23,7 @@ const COPY = {
   en: {
     title: 'Customer of the day',
     meta: 'One go · 1 minute',
+    toBeat: (who: string, got: string) => `${who} got ${got}`,
     go: 'Go and get them',
     half: (n: string) => `${n} is still standing there.`,
     carryOn: 'Carry on',
@@ -35,6 +36,7 @@ const COPY = {
   es: {
     title: 'Cliente del día',
     meta: 'Una oportunidad · 1 minuto',
+    toBeat: (who: string, got: string) => `${who}: ${got}`,
     go: 'A por la venta',
     half: (n: string) => `${n} sigue ahí esperándote.`,
     carryOn: 'Seguir',
@@ -54,7 +56,7 @@ export default function DailyCustomerCard() {
   const isEs = language === 'es';
   const c = isEs ? COPY.es : COPY.en;
   const { price } = useCurrency();
-  const { customer, day, scores, isDone, paid, weekTotal } = useDailyCustomer();
+  const { customer, day, scores, isDone, paid, weekTotal, challenge } = useDailyCustomer();
   const started = scores.length > 0;
 
   const open = () => {
@@ -109,7 +111,11 @@ export default function DailyCustomerCard() {
         {started ? c.half(customer.name) : isEs ? customer.storyEs : customer.story}
       </p>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-        {started ? bars : <span className="text-caption text-ink-2">{c.meta}</span>}
+        {started ? bars : (
+          <span className="text-caption text-ink-2">
+            {challenge?.paid ? c.toBeat(challenge.by, price(challenge.paid)) : c.meta}
+          </span>
+        )}
         <button onClick={open} className="btn-primary text-button">
           {started ? c.carryOn : c.go}
           <ArrowRight size={18} aria-hidden="true" />

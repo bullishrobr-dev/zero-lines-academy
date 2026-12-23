@@ -63,12 +63,21 @@ async function run(width, lang) {
        it. Children of a real horizontal scroller (the snap carousels on Home
        and Training) are allowed to be wide — that is what the scroller is for —
        so anything inside an `overflow-x: auto/scroll` ancestor is skipped. */
+    /* Somebody who has never done anything opens on a customer, not on a mood
+       form and three zeros. */
+    await go(page, BASE, '/home');
+    const first = await text(page);
+    ok('a new seller opens on a customer, not on a form',
+      (await page.locator('button.btn-primary').count()) === 1 &&
+        !/Total XP|XP Total|Shift check-in|Check-in de turno/i.test(first),
+      first.slice(0, 160).replace(/\n/g, ' / '));
+
     const ROUTES = [
       '/home', '/training', '/cheat-sheets', '/cheat-sheets/said', '/cheat-sheets/prices',
       '/street-tracker', '/end-of-shift', '/shift-checkin', '/profile', '/settings',
       '/quizzes', '/exercises', '/leaderboard', '/first-day', '/flashcards', '/manager',
       '/lesson/stop-1', '/lesson/close-1', '/lesson/close-handover', '/lesson/O1', '/lesson/S2',
-      '/customer',
+      '/customer', '/rush',
     ];
     let worstOverflow = 0;
     let worstRoute = '';
@@ -250,7 +259,12 @@ async function run(width, lang) {
         await page.waitForTimeout(450);
       }
     };
-    await page.goto(`${BASE}/?smoke=customer#/customer`, { waitUntil: 'networkidle' });
+    /* Opened from a colleague's link, which is how most people will arrive. */
+    const today = await page.evaluate(() => {
+      const d = new Date();
+      return Math.round((Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) - Date.UTC(2026, 11, 23)) / 86_400_000) + 1;
+    });
+    await page.goto(`${BASE}/?smoke=customer#/customer?d=${today}&vs=100&by=Dani`, { waitUntil: 'networkidle' });
     await page.waitForTimeout(1200);
     const xpBeforeCustomer = await xpNow();
     await playThrough(100);
@@ -261,6 +275,8 @@ async function run(width, lang) {
     ok('a clean game sells to the customer of the day',
       played?.scores?.length === 5 && played.paid > 0 && resultText.includes(String(played.paid)),
       JSON.stringify(played));
+    ok('and beats the colleague who sent the link', resultText.includes('Dani') && played?.vs?.by === 'Dani',
+      JSON.stringify(played?.vs));
     ok('selling to them pays XP', xpAfterCustomer === xpBeforeCustomer + 30, `${xpBeforeCustomer} → ${xpAfterCustomer}`);
 
     await page.goto(`${BASE}/?smoke=customer2#/customer`, { waitUntil: 'networkidle' });
@@ -273,6 +289,24 @@ async function run(width, lang) {
     ok('one scored go a day, and practice never touches it',
       secondGo === 0 && JSON.stringify(afterPractice) === JSON.stringify(played) && (await xpNow()) === xpAfterCustomer,
       `${secondGo} lines offered on return, ${JSON.stringify(afterPractice)}`);
+
+    /* Rush hour: ten right, then three wrong and the shop is empty. */
+    await page.goto(`${BASE}/?smoke=rush#/rush`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(1000);
+    const xpBeforeRush = await xpNow();
+    await page.locator('button.btn-primary').first().click();
+    for (let i = 0; i < 13; i++) {
+      await page.locator(`[data-rush="${i < 10 ? 100 : 0}"]:enabled`).click({ timeout: 6000 });
+      await page.waitForTimeout(350);
+      if (i >= 10) await page.mouse.click(Math.round(width / 2), 200); // carry on
+      await page.waitForTimeout(150);
+    }
+    await page.waitForTimeout(2500);
+    const kept = await page.locator('[data-rush-kept]').first().innerText({ timeout: 5000 }).catch(() => '');
+    const rush = await page.evaluate(() => JSON.parse(localStorage.getItem('zl_rush') || 'null'));
+    ok('Rush hour counts who stayed and keeps the best', /10/.test(kept) && rush?.best === 10,
+      `${kept} ${JSON.stringify(rush)?.slice(0, 120)}`);
+    ok('and pays XP', (await xpNow()) === xpBeforeRush + 10, `${xpBeforeRush} → ${await xpNow()}`);
 
     ok('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   } finally {

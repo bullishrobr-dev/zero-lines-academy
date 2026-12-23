@@ -16,25 +16,30 @@
 // This is training. The point is that they say it to somebody real an hour later.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { use, useCallback, useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   ArrowLeft, ArrowRight, BookOpen, Check, Minus, RotateCcw, Share2, X, type LucideIcon,
 } from 'lucide-react';
-import { DAILY_BEATS, type BeatPlace, type DailyBeat, type DailyMove } from '../data/dailyCustomers';
+import { beatsFor } from '../data/dailyBatches';
+import { PLACES } from '../data/dailyPlaces';
+import type { DailyBeat, DailyMove } from '../data/dailyScript';
 import type { DailyCustomer } from '../data/dailyRoster';
 import { SYRINGE_LADDER } from '../data/pricing';
 import { getLessonMeta } from '../data/lessonMeta';
 import { useDailyCustomer, type WeekDay } from '../hooks/useDailyCustomer';
 import { useProgress } from '../hooks/useProgress';
+import { useAuthContext } from '../contexts/AuthContext';
 import { useLanguage } from '../contexts/LanguageContext';
+import { appLink } from '../utils/appLink';
 import { useCurrency } from '../utils/currency';
 import { haptic } from '../utils/haptics';
 import {
-  BEATS, bestPrice, costliestBeat, hasWalked, isOver, moveOrder, pricePaid, revealSteps, squares,
-  xpFor, type Score,
+  BEATS, bestPrice, challengeQuery, costliestBeat, firstName, hasWalked, isOver, moveOrder,
+  pricePaid, readChallenge, revealSteps, squares, xpFor, type Challenge, type Score,
 } from '../utils/dailyCustomer';
+import RushCard from '../components/RushCard';
 import XPToast from '../components/XPToast';
 import ConfettiCelebration from '../components/ConfettiCelebration';
 
@@ -69,8 +74,14 @@ const COPY = {
     practice: 'Practice',
     practiceNote: 'This one does not count. Your score today stays as it is.',
     practiceDone: 'Back to today',
-    shareAsk: 'What would you have got?',
-    shareWalk: 'Walked. Go on then, do better.',
+    shareAsk: 'Beat that.',
+    shareWalk: 'Walked out on me. Go on then, do better.',
+    theyGot: (who: string, got: string, n: string) => `${who} got ${got} out of ${n}. Your turn.`,
+    theyLost: (who: string, n: string) => `${n} walked out on ${who}. Show them how it is done.`,
+    you: 'You',
+    beat: (who: string) => `You win. Send it back to ${who}.`,
+    lost: (who: string) => `${who} has you today. Tomorrow is another customer.`,
+    level: 'Level. Neither of you is buying the coffee.',
     days: ['M', 'T', 'W', 'T', 'F', 'S', 'S'],
     xpMsg: 'Customer of the day',
   },
@@ -104,32 +115,18 @@ const COPY = {
     practice: 'Práctica',
     practiceNote: 'Esta no cuenta. Tu resultado de hoy se queda como está.',
     practiceDone: 'Volver a lo de hoy',
-    shareAsk: '¿Tú cuánto le habrías sacado?',
-    shareWalk: 'Se ha ido. A ver si tú lo haces mejor.',
+    shareAsk: 'A ver si lo superas.',
+    shareWalk: 'Se me ha ido. A ver si tú lo haces mejor.',
+    theyGot: (who: string, got: string, n: string) => `${who} le ha sacado ${got} a ${n}. Te toca.`,
+    theyLost: (who: string, n: string) => `A ${who} se le ha ido ${n}. Enséñale cómo se hace.`,
+    you: 'Tú',
+    beat: (who: string) => `Ganas tú. Mándaselo de vuelta a ${who}.`,
+    lost: (who: string) => `Hoy te gana ${who}. Mañana, otro cliente.`,
+    level: 'Empate. Aquí nadie paga el café.',
     days: ['L', 'M', 'X', 'J', 'V', 'S', 'D'],
     xpMsg: 'Cliente del día',
   },
 } as const;
-
-/** What each moment is called on screen, and the lesson that teaches it. */
-const PLACES: Record<BeatPlace, { en: string; es: string; lesson: string }> = {
-  stop: { en: 'The stop', es: 'La parada', lesson: 'stop-1' },
-  bring: { en: 'The bring', es: 'Traer dentro', lesson: 'close-1' },
-  demo: { en: 'The demo', es: 'La demo', lesson: 'close-demo' },
-  yeses: { en: 'The two yeses', es: 'Los dos síes', lesson: 'close-demo' },
-  price: { en: 'The price', es: 'El precio', lesson: 'prod-1' },
-  options: { en: 'The two options', es: 'Las dos opciones', lesson: 'prod-2' },
-  ask: { en: 'Asking for the money', es: 'Pedir el dinero', lesson: 'close-2' },
-  budget: { en: '"It is too much"', es: '"Es mucho"', lesson: 'O1' },
-  think: { en: '"Let me think"', es: '"Me lo pienso"', lesson: 'O2' },
-  partner: { en: '"Ask my partner"', es: '"Lo hablo en casa"', lesson: 'O3' },
-  friend: { en: 'The friend', es: 'La amiga', lesson: 'O9' },
-  online: { en: '"Cheaper online"', es: '"En internet es más barato"', lesson: 'O7' },
-  scam: { en: '"I was scammed"', es: '"Ya me engañaron"', lesson: 'O4' },
-  skin: { en: '"On my skin?"', es: '"¿En mi piel?"', lesson: 'O5' },
-  eye: { en: 'The other eye', es: 'El otro ojo', lesson: 'close-demo' },
-  voucher: { en: 'The voucher', es: 'El cupón', lesson: 'prod-4' },
-};
 
 const TONE: Record<Score, { bar: string; box: string; ink: string; icon: LucideIcon }> = {
   100: { bar: 'bg-success', box: 'bg-success-tint border-success/40', ink: 'text-success', icon: Check },
@@ -384,8 +381,17 @@ export default function DailyCustomerPage() {
   const { price } = useCurrency();
   const progress = useProgress();
   const game = useDailyCustomer();
-  const { customer, day } = game;
-  const beats = DAILY_BEATS[customer.id];
+  const { customer, day, challenge, takeOn } = game;
+  const beats = use(beatsFor(customer.id));
+  const { user } = useAuthContext();
+  const me = firstName(user?.name ?? '');
+
+  // Opened from a colleague's link. Your own link is not a challenge.
+  const { search } = useLocation();
+  useEffect(() => {
+    const sent = readChallenge(search, day, customer);
+    if (sent && sent.by !== me) takeOn(sent);
+  }, [search, day, customer, me, takeOn]);
 
   /* Practice runs on its own scores and never touches the saved ones. `round`
      reshuffles the lines, so it is the words you remember and not the position. */
@@ -465,14 +471,12 @@ export default function DailyCustomerPage() {
 
   const share = async () => {
     haptic('light');
-    const url = `${window.location.origin}${import.meta.env.BASE_URL}#/customer`;
     const text = [
       `Zero Lines · ${c.title} ${isEs ? 'n.º ' : '#'}${day}`,
-      `${customer.name}, ${from}`,
-      squares(scores),
-      paid === null ? c.shareWalk : `${price(paid)}. ${c.shareAsk}`,
-      url,
-    ].join('\n');
+      `${customer.name}, ${from}. ${isEs ? customer.storyEs : customer.story}`,
+      `${squares(scores)} ${paid === null ? c.shareWalk : `${price(paid)}. ${c.shareAsk}`}`,
+      appLink(`/customer?${challengeQuery(day, me, paid)}`),
+    ].join('\n\n');
     if (navigator.share) {
       try {
         await navigator.share({ text });
@@ -530,9 +534,16 @@ export default function DailyCustomerPage() {
               {at + 1} {c.of} {BEATS} · {isEs ? place.es : place.en}
             </p>
             {at === 0 && !picked && (
-              <p className="mt-3 text-body text-ink">
-                {isEs ? customer.storyEs : customer.story}
-              </p>
+              <>
+                {challenge && !practice && (
+                  <p className="mt-3 surface-flat px-4 py-3 text-body-small font-semibold text-ink">
+                    {challenge.paid === null
+                      ? c.theyLost(challenge.by, customer.name)
+                      : c.theyGot(challenge.by, price(challenge.paid), customer.name)}
+                  </p>
+                )}
+                <p className="mt-3 text-body text-ink">{isEs ? customer.storyEs : customer.story}</p>
+              </>
             )}
             <Beat
               beat={beat}
@@ -583,6 +594,8 @@ export default function DailyCustomerPage() {
             </div>
           </section>
 
+          {challenge && !practice && settled && <HeadToHead challenge={challenge} paid={paid} c={c} />}
+
           <div className={`space-y-5 transition-opacity duration-500 ${settled ? 'opacity-100' : 'opacity-0'}`}>
             {slipPlace && (
               <SlipCard
@@ -614,6 +627,7 @@ export default function DailyCustomerPage() {
                     {c.again}
                   </button>
                 </div>
+                <RushCard />
                 <p className="text-center text-caption text-ink-3">{c.tomorrow}</p>
               </>
             )}
@@ -621,6 +635,31 @@ export default function DailyCustomerPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/** You against whoever sent the link. Between the two of you, and nobody else. */
+function HeadToHead({ challenge, paid, c }: { challenge: Challenge; paid: number | null; c: Copy }) {
+  const { price } = useCurrency();
+  const mine = paid ?? 0;
+  const theirs = challenge.paid ?? 0;
+  const side = (label: string, n: number, up: boolean) => (
+    <div className="min-w-0 flex-1 text-center">
+      <p className="truncate text-caption text-ink-2">{label}</p>
+      <p className={`text-display tabular-nums ${up ? 'text-ink' : 'text-ink-3'}`}>{price(n)}</p>
+    </div>
+  );
+  return (
+    <section className="surface-raised p-4">
+      <div className="flex items-center gap-3">
+        {side(c.you, mine, mine >= theirs)}
+        <span className="h-10 w-px bg-line" aria-hidden="true" />
+        {side(challenge.by, theirs, theirs >= mine)}
+      </div>
+      <p className="mt-2 text-center text-body-small font-semibold text-ink">
+        {mine > theirs ? c.beat(challenge.by) : mine < theirs ? c.lost(challenge.by) : c.level}
+      </p>
+    </section>
   );
 }
 

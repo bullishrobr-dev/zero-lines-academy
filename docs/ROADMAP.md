@@ -14,6 +14,27 @@ independently described the same underlying problem in their own vocabulary.
 
 Shipped since this plan was written.
 
+**Build 67 (getting in, and coming back):**
+- **Signing in works.** A new seller who chose a password was sent back to the same
+  empty form. No signal threw people out to a password screen, signing out with no
+  signal did not sign out, and the app would not open until the server answered.
+  All of it fixed, and `npm run test:session` now drives the real build against a
+  pretend server so it stays fixed.
+- **The first screen is a customer.** Somebody with nothing done yet used to open
+  on a mood form and three zeros.
+- **Forty-two customers of the day**, up from fourteen.
+- **"Beat me" links** in what they share to the group.
+- **Rush hour**, sixty seconds, for between customers.
+- **Get them in**: the manager's screen says who is not using the app and has the
+  WhatsApp message written. The owner sees both shops there now, it used to be
+  empty for him.
+- **Streaks survive two days off.**
+
+**Next, and it needs the owner's word because it changes the live database:** a
+phone notification at the start of the shift that says who today's customer is.
+Nothing else would bring people back as much. There is no sender yet: today's
+nudges only fire while the app is open.
+
 **Build 66 (a reason to open it):**
 - **Customer of the Day.** Fourteen written customers, one a day, the same in both
   shops, English and Spanish. One go, five moments, and the score is the price

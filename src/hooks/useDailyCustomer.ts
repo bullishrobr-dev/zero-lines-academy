@@ -13,7 +13,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import type { DailyCustomer } from '../data/dailyRoster';
 import {
-  customerForDay, dateKey, dayNumber, isOver, pricePaid, weekOf, type Score,
+  customerForDay, dateKey, dayNumber, isOver, pricePaid, weekOf, type Challenge, type Score,
 } from '../utils/dailyCustomer';
 
 const LS_KEY = 'zl_daily_customer';
@@ -26,6 +26,8 @@ interface DayRecord {
   scores: Score[];
   /** Set once it is over: the price, or null if they walked. */
   paid?: number | null;
+  /** Somebody sent them a link: who, and what they got. */
+  vs?: Challenge;
 }
 type Book = Record<string, DayRecord>;
 
@@ -72,14 +74,28 @@ export function useDailyCustomer() {
   const play = useCallback(
     (score: Score): Score[] => {
       const next = [...scores, score];
-      const entry: DayRecord = { id: customer.id, scores: next };
+      const entry: DayRecord = { ...record, id: customer.id, scores: next };
       if (isOver(next)) entry.paid = pricePaid(customer, next);
       const updated = { ...load(), [today]: entry };
       save(updated);
       setBook(updated);
       return next;
     },
-    [customer, scores, today]
+    [customer, record, scores, today]
+  );
+
+  /** Kept with the day, so it is still there if they stop half way and come back. */
+  const takeOn = useCallback(
+    (vs: Challenge) => {
+      setBook((was) => {
+        const had = was[today]?.id === customer.id ? was[today] : { id: customer.id, scores: [] };
+        if (had.vs?.by === vs.by && had.vs.paid === vs.paid) return was;
+        const updated = { ...load(), [today]: { ...had, vs } };
+        save(updated);
+        return updated;
+      });
+    },
+    [customer, today]
   );
 
   const week = useMemo<WeekDay[]>(
@@ -98,6 +114,8 @@ export function useDailyCustomer() {
     isDone: isOver(scores),
     paid: isOver(scores) ? pricePaid(customer, scores) : null,
     play,
+    challenge: record?.vs ?? null,
+    takeOn,
     week,
     weekTotal: week.reduce((n, d) => n + (d.paid ?? 0), 0),
     lastWeekTotal,

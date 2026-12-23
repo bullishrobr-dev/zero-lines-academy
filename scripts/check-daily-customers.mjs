@@ -6,8 +6,9 @@
  * of both shops notice at once. So every one of them is checked on every build,
  * not just today's:
  *
- *   · the roster and the scripts are two files, and an id in one and not the
- *     other is a blank screen on one particular Tuesday;
+ *   · the roster and the scripts are separate files, and an id in one and not
+ *     the other, or in the wrong batch, is a blank screen on one particular
+ *     Tuesday;
  *   · three lines worth exactly 100, 50 and 0, or the price stops meaning
  *     anything;
  *   · the best line is not findable by its length or by where it sits. Sellers
@@ -32,12 +33,14 @@ const load = async (rel) => {
   });
   return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
 };
-const [{ DAILY_ROSTER }, { DAILY_BEATS }, G, { SYRINGE_LADDER, descentSteps, parallelOptions }] = await Promise.all([
+const [{ DAILY_ROSTER }, { BATCHES, beatsFor }, G, { SYRINGE_LADDER, descentSteps, parallelOptions }] = await Promise.all([
   load('data/dailyRoster.ts'),
-  load('data/dailyCustomers.ts'),
+  load('data/dailyBatches.ts'),
   load('utils/dailyCustomer.ts'),
   load('data/pricing.ts'),
 ]);
+
+const DAILY_BEATS = Object.assign({}, ...(await Promise.all(BATCHES.map((b) => b()))));
 
 const bad = [];
 const twin = (o, keys, where) => {
@@ -51,6 +54,12 @@ const twin = (o, keys, where) => {
 const ids = DAILY_ROSTER.map((c) => c.id);
 if (new Set(ids).size !== ids.length) bad.push('two customers share an id');
 for (const id of ids) if (!DAILY_BEATS[id]) bad.push(`${id} is on the roster with no script`);
+// The game works out which file to download from where they stand in the roster,
+// so somebody put in the wrong file is there and still never found.
+for (const id of ids) {
+  const found = await beatsFor(id).catch(() => undefined);
+  if (DAILY_BEATS[id] && found !== DAILY_BEATS[id]) bad.push(`${id} is in the wrong batch file for their place in the roster`);
+}
 for (const id of Object.keys(DAILY_BEATS)) if (!ids.includes(id)) bad.push(`${id} has a script and never turns up`);
 
 // ── Each one ───────────────────────────────────────────────────────────────
@@ -102,7 +111,8 @@ slots.forEach((n, i) => {
 if (runs > 6) bad.push(`${runs} days in 60 have the best line in the same slot all the way down`);
 
 // ── No typed prices ────────────────────────────────────────────────────────
-for (const f of ['data/dailyRoster.ts', 'data/dailyCustomers.ts']) {
+const files = ['data/dailyRoster.ts', ...BATCHES.map((_, i) => `data/dailyCustomers${i ? i + 1 : ''}.ts`)];
+for (const f of files) {
   readFileSync(join(SRC, f), 'utf8').split('\n').forEach((line, i) => {
     if (/^\s*(\/\/|\*|\/\*)/.test(line)) return;
     if (/\{currency\}\s*\d|[€£$]\s*\d|\d\s*[€£]/.test(line)) bad.push(`${f}:${i + 1} types a price by hand`);
@@ -156,6 +166,19 @@ expect('same person all day', G.customerForDay(G.dayNumber(new Date(2027, 0, 5, 
    repeats a customer that week; a day counted on the calendar does not. */
 expect('a new person the day the clocks change',
   G.dayNumber(new Date(2027, 2, 29, 0, 30)) - G.dayNumber(new Date(2027, 2, 28, 0, 30)), 1);
+// ── "Beat me" links ────────────────────────────────────────────────────────
+/* Only text in a link, and anybody can type one. What comes back out has to be a
+   name, and a price this customer could really have paid, today. */
+const one = DAILY_ROSTER[0];
+const link = (by, paid, day = 1) => G.challengeQuery(day, by, paid);
+const top1 = G.bestPrice(one);
+expect('a link comes back as it went', G.readChallenge('?' + link('Ana María Ruiz', top1), 1, one), { by: 'Ana', paid: top1 });
+expect('a walk comes back as a walk', G.readChallenge(link('Zoë', null), 1, one), { by: 'Zoë', paid: null });
+expect('yesterday\'s link is not a challenge', G.readChallenge(link('Ana', top1), 2, one), null);
+expect('a made-up price is not a challenge', G.readChallenge('d=1&by=Ana&vs=9999', 1, one), null);
+expect('no name is not a challenge', G.readChallenge(link('', top1), 1, one), null);
+expect('a name cannot carry anything else', G.readChallenge(`d=1&vs=${top1}&by=${encodeURIComponent('<b>http://x.y')}`, 1, one)?.by, 'bhttpxy');
+expect('no link is not a challenge', G.readChallenge('', 1, one), null);
 expect('the week starts on Monday', G.weekOf(new Date(2027, 0, 3))[0], '2026-12-28');
 
 if (bad.length) {

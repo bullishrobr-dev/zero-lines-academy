@@ -24,8 +24,6 @@ import {
   BookOpen,
   Flame,
   Zap,
-  Target,
-  TrendingUp,
   FileText,
   Dumbbell,
   BrainCircuit,
@@ -49,6 +47,7 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { useAuthContext } from '../contexts/AuthContext';
 import DailyChallengeCard from '../components/DailyChallengeCard';
 import DailyCustomerCard from '../components/DailyCustomerCard';
+import RushCard from '../components/RushCard';
 import DailyDose, { DailyDoseModal } from '../components/DailyDose';
 import XPToast from '../components/XPToast';
 import ConfettiCelebration from '../components/ConfettiCelebration';
@@ -91,12 +90,9 @@ const COPY = {
     streakNone: 'No streak',
     flashcardSprint: 'Flashcard sprint',
     flashcardSprintSub: '1 min · 5 cards',
-    scenarioDrill: 'Scenario drill',
-    scenarioDrillSub: '2 min · real situation',
-    priceLadder: 'Price ladder',
-    priceLadderSub: 'Test your pricing',
-    newHere: 'New to Zero Lines?',
-    newHereSub: 'First-day track — learn to stop people and bring them inside',
+    newHere: 'First day here?',
+    newHereSub: 'Your first two weeks in six screens. Read it before you go out.',
+    firstOne: 'Your first customer is waiting. No lessons first, just have a go.',
     streakMilestone: 'streak — keep it going!',
     challengeDone: 'Challenge complete',
     doseDone: 'Daily dose read',
@@ -115,7 +111,7 @@ const COPY = {
     nowLabel: 'Ahora mismo',
     onTheFloor: 'En la calle',
     onTheFloorSub: 'Lo que abres con el cliente delante',
-    cheatSheets: 'Hojas de trucos',
+    cheatSheets: 'Chuletas',
     cheatSheetsSub: 'Precios, guiones y cierres — ábrelas en plena venta',
     journal: 'Diario',
     journalSub: 'Quién entró, quién compró y por qué se fueron los demás',
@@ -130,12 +126,9 @@ const COPY = {
     quickPracticeSub: '¿Tienes unos minutos? Afila tus habilidades.',
     flashcardSprint: 'Sprint de tarjetas',
     flashcardSprintSub: '1 min · 5 tarjetas',
-    scenarioDrill: 'Simulacro de escenario',
-    scenarioDrillSub: '2 min · situación real',
-    priceLadder: 'Escalera de precios',
-    priceLadderSub: 'Pon a prueba tus precios',
-    newHere: '¿Nuevo en Zero Lines?',
-    newHereSub: 'Track de primer día — aprende a parar gente y meterla dentro',
+    newHere: '¿Primer día aquí?',
+    newHereSub: 'Tus dos primeras semanas en seis pantallas. Léelo antes de salir.',
+    firstOne: 'Tu primer cliente te está esperando. Sin lecciones antes: prueba y ya está.',
     streakMilestone: 'de racha — ¡no la sueltes!',
     challengeDone: 'Reto completado',
     doseDone: 'Dosis diaria leída',
@@ -267,26 +260,20 @@ function PracticeCard({
   title,
   subtitle,
   onClick,
-  tone,
 }: {
   icon: LucideIcon;
   title: string;
   subtitle: string;
   onClick: () => void;
-  tone: 'teal' | 'coral' | 'violet';
 }) {
-  const tint =
-    tone === 'teal' ? 'bg-teal-tint' : tone === 'coral' ? 'bg-coral-tint' : 'bg-violet-tint';
-  const ink =
-    tone === 'teal' ? 'text-teal-strong' : tone === 'coral' ? 'text-coral-strong' : 'text-violet-strong';
   return (
     <motion.button
-      whileTap={{ scale: 0.97 }}
+      whileTap={{ scale: 0.98 }}
       onClick={onClick}
-      className="surface-raised flex w-[248px] flex-shrink-0 snap-start items-center gap-3 p-4 text-left"
+      className="surface-raised flex w-full items-center gap-4 p-4 text-left"
     >
-      <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-full ${tint}`}>
-        <Icon size={22} className={ink} aria-hidden="true" />
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-teal-tint">
+        <Icon size={24} className="text-teal-strong" aria-hidden="true" />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-h4 text-ink">{title}</span>
@@ -318,6 +305,15 @@ export default function HomeDashboard() {
   const lessonsCompleted = progress.getLessonsCompletedCount();
   const currentStreak = progress.getCurrentStreak();
 
+  /* Somebody who has never done anything here. They used to open the app to a
+     form asking about their mood, three zeros and a list of nine things, with
+     the one card meant for them at the bottom. Now it is a customer, then the
+     first-day track, then the two tools for the floor, and nothing else until
+     they have scored a point. Everybody else loses the track once tier 1 is
+     behind them. */
+  const isNew = totalXP === 0 && lessonsCompleted === 0;
+  const isBeginner = progress.getTierCompletion(1) < 100;
+
   /* ── Time of day drives both the greeting and the hero wash ── */
   const hour = new Date().getHours();
   const partOfDay: 'dawn' | 'day' | 'dusk' = hour < 12 ? 'dawn' : hour < 18 ? 'day' : 'dusk';
@@ -342,7 +338,9 @@ export default function HomeDashboard() {
     if (!todayProgress.checkedIn) {
       return { icon: Sunrise, title: c.checkIn, subtitle: c.checkInSub, to: '/shift-checkin' };
     }
-    if (!todayProgress.reflected) {
+    // Only once there is a shift to look back on. It used to be offered at ten in
+    // the morning, straight after checking in.
+    if (!todayProgress.reflected && hour >= 17) {
       return { icon: Moon, title: c.endShift, subtitle: c.endShiftSub, to: '/end-of-shift' };
     }
     if (nextLesson) {
@@ -354,7 +352,7 @@ export default function HomeDashboard() {
       };
     }
     return { icon: Sparkles, title: c.startTraining, subtitle: c.startTrainingSub, to: '/training' };
-  }, [todayProgress.checkedIn, todayProgress.reflected, nextLesson, c]);
+  }, [todayProgress.checkedIn, todayProgress.reflected, hour, nextLesson, c]);
 
   /* ── Quotes — demoted to a small footer card, still swipeable ──
      Drawn WITHOUT replacement. Five independent getRandomQuote() calls collide
@@ -473,6 +471,7 @@ export default function HomeDashboard() {
                 an inert <div> and did nothing when tapped. It is a readout, so it
                 reads out: 0, in the same place and the same shape as every other
                 value it can hold. */}
+            {!isNew && (
             <div
               className={`relative flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 ${
                 currentStreak > 0
@@ -486,7 +485,10 @@ export default function HomeDashboard() {
                 {currentStreak > 0 ? c.dayStreak : c.streakNone}
               </span>
             </div>
+            )}
           </div>
+
+          {isNew && <p className="mt-2 text-body text-ink-2">{c.firstOne}</p>}
 
           {!isAuthenticated && (
             <button
@@ -498,7 +500,10 @@ export default function HomeDashboard() {
             </button>
           )}
 
-          {/* Today's single most important action */}
+          {/* Today's single most important action. For somebody new that is the
+              customer, and it is the next thing on the screen. */}
+          {!isNew && (
+          <>
           <motion.button
             whileTap={{ scale: 0.98 }}
             onClick={() => {
@@ -544,6 +549,8 @@ export default function HomeDashboard() {
               isZero={currentStreak === 0}
             />
           </div>
+          </>
+          )}
         </motion.div>
       </header>
 
@@ -558,7 +565,31 @@ export default function HomeDashboard() {
              screen that is different every time somebody opens it. ── */}
         <motion.section variants={itemVariants}>
           <DailyCustomerCard />
+          {!isNew && (
+            <div className="mt-3">
+              <RushCard />
+            </div>
+          )}
         </motion.section>
+
+        {/* ── First-day track ── */}
+        {isBeginner && (
+          <motion.section variants={itemVariants}>
+            <button
+              onClick={() => navigate('/first-day')}
+              className="surface-raised flex w-full items-center gap-4 p-4 text-left"
+            >
+              <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-teal-tint text-teal-strong">
+                <Sparkles size={24} aria-hidden="true" />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-h4 text-ink">{c.newHere}</span>
+                <span className="block text-caption text-ink-2">{c.newHereSub}</span>
+              </span>
+              <ArrowRight size={20} className="shrink-0 text-teal-strong" aria-hidden="true" />
+            </button>
+          </motion.section>
+        )}
 
         {/* ── On the floor ──
              This section is named for the moment a seller is standing up with
@@ -602,6 +633,8 @@ export default function HomeDashboard() {
           </motion.button>
         </motion.section>
 
+        {!isNew && (
+        <>
         {/* ── The journal, read back. Renders nothing until there is a real
              pattern to point at — see the note in BiggestLeak.tsx. ── */}
         <motion.section variants={itemVariants}>
@@ -679,29 +712,12 @@ export default function HomeDashboard() {
              its tile. ── */}
         <motion.section variants={itemVariants}>
           <SectionHeading title={c.quickPractice} hint={c.quickPracticeSub} />
-          <div className="no-scrollbar -mx-5 flex snap-x snap-mandatory gap-3 overflow-x-auto px-5 pb-2">
-            <PracticeCard
-              icon={Layers}
-              title={c.flashcardSprint}
-              subtitle={c.flashcardSprintSub}
-              tone="teal"
-              onClick={() => navigate('/flashcards?mode=quick')}
-            />
-            <PracticeCard
-              icon={Target}
-              title={c.scenarioDrill}
-              subtitle={c.scenarioDrillSub}
-              tone="coral"
-              onClick={() => navigate('/training')}
-            />
-            <PracticeCard
-              icon={TrendingUp}
-              title={c.priceLadder}
-              subtitle={c.priceLadderSub}
-              tone="violet"
-              onClick={() => navigate('/quizzes')}
-            />
-          </div>
+          <PracticeCard
+            icon={Layers}
+            title={c.flashcardSprint}
+            subtitle={c.flashcardSprintSub}
+            onClick={() => navigate('/flashcards?mode=quick')}
+          />
 
           <div className="mt-3 grid grid-cols-3 gap-3">
             <TileLink
@@ -723,23 +739,6 @@ export default function HomeDashboard() {
               onClick={() => navigate('/leaderboard')}
             />
           </div>
-        </motion.section>
-
-        {/* ── First-day track ── */}
-        <motion.section variants={itemVariants}>
-          <button
-            onClick={() => navigate('/first-day')}
-            className="surface-flat flex w-full items-center gap-3 p-4 text-left"
-          >
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-chip bg-teal-tint">
-              <Sparkles className="h-5 w-5 text-teal-strong" aria-hidden="true" />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-h4 text-ink">{c.newHere}</span>
-              <span className="block text-caption text-ink-2">{c.newHereSub}</span>
-            </span>
-            <ChevronRight className="h-5 w-5 shrink-0 text-ink-3" aria-hidden="true" />
-          </button>
         </motion.section>
 
         {/* ── Motivational quote — demoted from hero to footer ── */}
@@ -781,6 +780,8 @@ export default function HomeDashboard() {
             </div>
           </motion.div>
         </motion.section>
+        </>
+        )}
       </motion.div>
     </div>
   );

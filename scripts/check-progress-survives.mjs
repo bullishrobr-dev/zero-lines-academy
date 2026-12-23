@@ -130,6 +130,25 @@ for (const k of ['zl_flashcard_state', 'zl_daily_flow', 'zl_daily_streak', 'zl_x
   if (!V.BACKUP_KEYS.includes(k)) bad(`${k} is not backed up`);
 }
 
+// 8. Days off do not end a streak. Everybody here works a rota.
+const st = await esbuild.build({
+  entryPoints: [join(SRC, 'utils/streak.ts')],
+  bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent',
+});
+const { isStillRunning } = await import('data:text/javascript;base64,' + Buffer.from(st.outputFiles[0].text).toString('base64'));
+for (const [last, today, want, why] of [
+  ['2027-01-04', '2027-01-04', true, 'the same day'],
+  ['2027-01-04', '2027-01-05', true, 'the next day'],
+  ['2027-01-04', '2027-01-07', true, 'back after two days off'],
+  ['2027-01-04', '2027-01-08', false, 'gone for three'],
+  ['2026-12-30', '2027-01-02', true, 'two days off over New Year'],
+  ['2027-03-26', '2027-03-29', true, 'two days off across the clocks changing'],
+  ['2027-01-09', '2027-01-04', true, 'a phone whose clock was ahead'],
+  [null, '2027-01-04', false, 'never started'],
+]) {
+  if (isStillRunning(last, today) !== want) bad(`streak, ${why}: ${last} to ${today} should be ${want}`);
+}
+
 // ── Reading the source for the ways a future change could undo this ─────────
 function walk(dir) {
   const r = [];
@@ -146,7 +165,7 @@ function walk(dir) {
 const DEVICE_KEYS = new Set([
   'zl_theme', 'zl_language', 'zl_install_dismissed', 'zl_user', 'zl_last_user_id',
   'zl_nudges_enabled', 'zl_nudges_last_at', 'zl_nudges_seen', 'zl_profile_seen',
-  'zl_tracker_visits', 'zl_coaching_notes', 'zl_boot_retry',
+  'zl_tracker_visits', 'zl_coaching_notes', 'zl_boot_retry', 'zl_session_user', 'zl_signing_out',
   // legacy names, read once and removed by their owners
   'zl_backend_progress', 'zl_backend_quiz_results', 'zl_leaderboard',
   'zl_flashcard_progress', 'zl_flashcard_reviews',

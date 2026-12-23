@@ -33,6 +33,7 @@ import {
   createElement,
   type ReactNode,
 } from 'react';
+import { isStillRunning } from '../utils/streak';
 
 // ─── Types ───────────────────────────────────────────────────────
 
@@ -178,17 +179,6 @@ function saveStreak(data: StreakData) {
   }
 }
 
-function isYesterday(dateStr: string): boolean {
-  const d = new Date(dateStr + 'T12:00:00');
-  const yesterday = new Date();
-  yesterday.setDate(yesterday.getDate() - 1);
-  return (
-    d.getFullYear() === yesterday.getFullYear() &&
-    d.getMonth() === yesterday.getMonth() &&
-    d.getDate() === yesterday.getDate()
-  );
-}
-
 
 
 // ─── State ───────────────────────────────────────────────────────
@@ -213,7 +203,7 @@ function useDailyFlowState() {
   const countToday = useCallback(() => {
     setStreak((prev) => {
       if (prev.lastCountedDate === TODAYS_DATE()) return prev;
-      const continued = prev.lastCountedDate !== null && isYesterday(prev.lastCountedDate);
+      const continued = isStillRunning(prev.lastCountedDate, TODAYS_DATE());
       return {
         currentStreak: continued ? prev.currentStreak + 1 : 1,
         lastCountedDate: TODAYS_DATE(),
@@ -296,13 +286,10 @@ function useDailyFlowState() {
    * checked in, the 9 silently became 1, because the write path has always
    * applied the lapse rule correctly. Only the read was lying.
    *
-   * Same rule as everywhere else: counted today or yesterday, or it is over.
+   * Same rule as everywhere else, and it lives in utils/streak.ts.
    */
   const getCurrentStreak = useCallback(() => {
-    const last = streak.lastCountedDate;
-    if (!last) return 0;
-    if (last !== TODAYS_DATE() && !isYesterday(last)) return 0;
-    return streak.currentStreak;
+    return isStillRunning(streak.lastCountedDate, TODAYS_DATE()) ? streak.currentStreak : 0;
   }, [streak]);
 
   const isDoseCompleted = useCallback(

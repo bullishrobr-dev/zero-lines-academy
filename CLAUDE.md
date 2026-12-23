@@ -420,7 +420,7 @@ a 320px sweep that came back clean having never got past the sign-in screen.
 ```
 npm run build:test                                  # backend + roster swapped out
 npx vite preview --config vite.test.config.ts --outDir dist-test --port 4173
-npm run test:smoke                                  # 27 checks, both languages
+npm run test:smoke                                  # 35 checks, both languages
 ```
 
 It is four independent blocks. `ZL_ONLY=390`, `320`, `gibraltar` or `offline`
@@ -483,9 +483,12 @@ It asks for taps and nothing else, because nobody types on a shop floor, and it
 can be dropped in the middle when a real customer walks up.
 
 - Who they are: `src/data/dailyRoster.ts` (light, the home screen loads it). What
-  happens: `src/data/dailyCustomers.ts` (heavy, only the game does). The rules:
-  `src/utils/dailyCustomer.ts`. How to write a new one is at the top of the
-  second file. Add to the END of the roster, because the order is the calendar.
+  happens: `dailyCustomers.ts`, `dailyCustomers2.ts`, `dailyCustomers3.ts`,
+  fourteen to a file, so a phone only downloads the fourteen it is in the middle
+  of. How to write a new one is at the top of `src/data/dailyScript.ts`, the rules
+  of the game are in `src/utils/dailyCustomer.ts`. Add to the END of the roster,
+  because the order is the calendar, and start a new file in `dailyBatches.ts`
+  when the last one is full.
 - **The best line must not be the longest one.** The first fourteen were written
   with it longest 77% of the time and nobody noticed by reading them.
   `check-daily-customers.mjs` counts, and it also proves the money: a clean game
@@ -495,6 +498,44 @@ can be dropped in the middle when a real customer walks up.
 - What a customer paid stays with the seller. The XP counts, the price is not sent
   to the manager's figures, and there is no board comparing sellers on it. They
   can share it to the group themselves, which is their choice and not ours.
+- **"Beat me."** What they share carries a link with the day, the price and their
+  first name. Whoever taps it sees the price to beat, plays, and gets the two side
+  by side. The link is only honoured on its own day, and only for a price that
+  customer could really have paid. Nothing goes through a server.
+- Links are built with `appLink()` from `src/utils/appLink.ts`. `BASE_URL` is `./`
+  here, so a link put together by hand goes nowhere.
+
+## Rush hour
+
+`/rush`. Sixty seconds, one customer after another, two lines each. The right one
+keeps them, the wrong one loses them and five seconds with them, and three
+walkouts end it. It is the thing to replay between customers, where Customer of
+the Day is one go.
+
+- The lines are `src/data/rushLines.ts`, the rules `src/utils/rush.ts`. A line
+  that beat you comes back until you have got it right twice running.
+- The clock stops while they read why they lost one, and while the phone is in a
+  pocket.
+- The only score to beat is their own. It lives in `zl_rush` and is not sent to
+  the shop's figures.
+
+## Signing in
+
+**They sign in once.** `rememberedUser()` in `src/backend/db.ts` opens the app at
+once from what the phone knows, and the server is asked in the background. Only a
+clear no from the server (account removed, session ended) signs anybody out. No
+signal is not a no.
+
+Signing out is the opposite: it always works, with no signal too, and only on the
+phone in their hand.
+
+`npm run build && npm run test:session` proves all of it against a pretend server
+inside the browser. `test:smoke` cannot, because the test build has no sign-in: a
+new seller who chose a password was sent back to the same empty form, and nothing
+we had could see it.
+
+**A streak survives two days off** (`src/utils/streak.ts`). Sellers have days off,
+and a streak that dies on every one of them teaches people to stop caring.
 
 ## The journal belongs to the seller
 

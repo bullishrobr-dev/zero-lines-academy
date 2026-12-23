@@ -138,24 +138,14 @@ export function logout(): void {
 }
 
 /**
- * The signed-in user, or null.
+ * The signed-in user, or null, without waiting for anything.
  *
- * Re-resolved against the committed roster on every read, so removing someone
- * from accounts.ts signs them out everywhere on the next deploy, and a change
- * to their role or shop takes effect without them signing in again.
+ * With the database this is who the phone remembers; AuthContext checks it with
+ * the server straight afterwards. Without it, the committed roster is read every
+ * time, so removing somebody from accounts.ts signs them out on the next deploy.
  */
-/**
- * Async resolution of the signed-in user. The database path has to make a
- * request; the roster path answers immediately.
- */
-export async function getCurrentUserAsync(): Promise<User | null> {
-  if (isDatabaseConfigured) return db.getCurrentUser();
-  return getCurrentUser();
-}
-
-/** Synchronous — roster path only. Returns null when the database is in use. */
 export function getCurrentUser(): User | null {
-  if (isDatabaseConfigured) return null;
+  if (isDatabaseConfigured) return db.rememberedUser();
   const raw = loadJSON<Partial<User> | null>(LS_CURRENT_USER, null);
   if (!raw?.username) return null;
 
@@ -182,6 +172,7 @@ export async function getUsers(): Promise<User[]> {
  * colleague, and was how a plain seller could read the whole roster.
  */
 function resolveTeam(users: User[], manager: User): User[] {
+  if (manager.role === 'admin') return users.filter((u) => u.role === 'employee');
   return users.filter(
     (u) =>
       u.role === 'employee' &&

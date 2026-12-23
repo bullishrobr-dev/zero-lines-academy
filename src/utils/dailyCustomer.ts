@@ -108,6 +108,43 @@ export function xpFor(c: DailyCustomer, paid: number | null): number {
   return 10 + Math.round((20 * paid) / bestPrice(c));
 }
 
+/* ─── Beat me ─── */
+
+/** What somebody else got out of the same customer, on the same day. */
+export interface Challenge {
+  by: string;
+  /** null = the customer walked out on them. */
+  paid: number | null;
+}
+
+/** First name only, and only things that belong in a name. */
+export function firstName(name: string): string {
+  return (name.trim().split(/\s+/)[0] ?? '').replace(/[^\p{L}\p{M}'’-]/gu, '').slice(0, 16);
+}
+
+/** What goes on the end of the link. */
+export function challengeQuery(day: number, by: string, paid: number | null): string {
+  const q = new URLSearchParams({ d: String(day), vs: String(paid ?? 0) });
+  const name = firstName(by);
+  if (name) q.set('by', name);
+  return q.toString();
+}
+
+/**
+ * Reads it back. Null unless it is about today's customer, has a name on it, and
+ * is a price this customer can actually pay: it is only text in a link, and
+ * anybody can type one.
+ */
+export function readChallenge(search: string, day: number, c: DailyCustomer): Challenge | null {
+  const q = new URLSearchParams(search);
+  if (q.get('d') !== String(day)) return null;
+  const by = firstName(q.get('by') ?? '');
+  if (!by || !q.has('vs')) return null;
+  const paid = Number(q.get('vs'));
+  if (paid === 0) return { by, paid: null };
+  return payTable(c).includes(paid) ? { by, paid } : null;
+}
+
 const SQUARE: Record<Score, string> = { 100: '🟩', 50: '🟨', 0: '🟥' };
 
 /** The row of squares for the group chat. White is a moment that never came. */

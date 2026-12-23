@@ -39,6 +39,18 @@
       "url": "./#/cheat-sheets"
     },
     {
+      "name": "Customer of the Day",
+      "short_name": "Customer",
+      "description": "One customer, one minute, one go",
+      "url": "./#/customer"
+    },
+    {
+      "name": "Rush hour",
+      "short_name": "Rush hour",
+      "description": "60 seconds between customers",
+      "url": "./#/rush"
+    },
+    {
       "name": "Log a sale",
       "short_name": "Log sale",
       "description": "Track stops, brings and sales",

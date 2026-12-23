@@ -33,7 +33,8 @@ import { ROOT } from './paths.mjs';
    manifest, because the service worker fetches one and a 404 there shows up as
    a console error — which the smoke test treats, correctly, as a failure. */
 const DIST = join(ROOT, process.argv[2] || 'dist');
-const SKIP = new Set(['index.html', 'sw.js', 'asset-manifest.json']);
+/* share.jpg is for WhatsApp. No phone with the app on it ever needs it. */
+const SKIP = new Set(['index.html', 'sw.js', 'asset-manifest.json', 'share.jpg']);
 
 function walk(dir) {
   const out = [];

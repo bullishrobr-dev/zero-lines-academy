@@ -70,6 +70,17 @@ const TARGETS = {
     file: 'src/data/dailyCustomers.ts',
     correct: `'"Then they need to see it on you first. Visa or Mastercard?"'`,
   },
+  /* The later customers sit in files of their own, and a guard that names the
+     first file reads fourteen of forty-two. */
+  dailyLater: {
+    file: 'src/data/dailyCustomers2.ts',
+    correct: String.raw`'"With what in it? You timed it, you measured it, you said yes twice. THAT\'S your spreadsheet. Visa or Mastercard?"'`,
+  },
+  /* Rush hour. The anchor is the line that keeps them. */
+  rush: {
+    file: 'src/data/rushLines.ts',
+    correct: String.raw`'"What will you know tomorrow that the mirror didn\'t tell you?"'`,
+  },
 };
 
 const ATTACKS = [
@@ -92,6 +103,13 @@ const ATTACKS = [
   ['tax claim, to the customer of the day', 'daily', 'correct', `'"It is tax free here, darling. Visa or Mastercard?"'`],
   ['walkaway, to the customer of the day', 'daily', 'correct', `'"Think about it and come back tomorrow, no rush."'`],
   ['seller gives the floor, to the customer of the day', 'daily', 'correct', '`"Between us, {currency}${FLOOR} and it is yours."`'],
+  ['tax claim, to a later customer', 'dailyLater', 'correct', `'"It is tax free here. Visa or Mastercard?"'`],
+  ['walkaway, to a later customer', 'dailyLater', 'correct', `'"Think about it and come back tomorrow, no rush."'`],
+  ['seller gives the floor, to a later customer', 'dailyLater', 'correct', '`"Between us, {currency}${FLOOR} and it is yours."`'],
+  ['tax claim, in Rush hour', 'rush', 'correct', `'"It is tax free today, and not tomorrow."'`],
+  ['refund promise, in Rush hour', 'rush', 'correct', `'"If you do not love it, bring it back for a full refund."'`],
+  ['walkaway, in Rush hour', 'rush', 'correct', `'"Think about it and come back tomorrow, no rush."'`],
+  ['seller gives the floor, in Rush hour', 'rush', 'correct', '`"Between us, {currency}${FLOOR} and it is yours."`'],
   /* `node tests/attack-guards.mjs floor` fires only the ones with "floor" in the
      name. The whole set runs the content suite once per attack, so it is slow. */
 ].filter(([name]) => name.includes(process.argv[2] ?? ''));

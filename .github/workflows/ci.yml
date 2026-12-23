@@ -60,6 +60,14 @@ jobs:
       - name: Build the test bundle
         run: npm run build:test
 
+      # Signing in, staying in and signing out, on the real build against a
+      # pretend server that lives inside the test. The smoke test has no backend
+      # at all, so nothing else here ever goes near that code.
+      - name: Sign-in, against a pretend server
+        run: |
+          npm run build
+          npm run test:session
+
       # Serve and test in ONE step on purpose. A server backgrounded in an
       # earlier step is at the mercy of the runner between steps, and its open
       # stdout can hang the step that started it.

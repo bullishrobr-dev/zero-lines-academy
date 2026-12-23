@@ -9,7 +9,7 @@
 // dispatches to whichever implementation is available.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { getSupabase, usernameToEmail, type ProfileRow } from './supabaseClient';
+import { getSupabase, SUPABASE_URL, usernameToEmail, type ProfileRow } from './supabaseClient';
 import type { User, UserRole, UserLocation } from './types';
 
 function toUser(p: ProfileRow, managerUsername?: string): User {
@@ -30,6 +30,8 @@ function toUser(p: ProfileRow, managerUsername?: string): User {
 export async function login(username: string, password: string) {
   const sb = getSupabase();
   if (!sb) return { success: false as const, error: 'Database not configured' };
+
+  if (leaving) await Promise.race([leaving, new Promise((r) => setTimeout(r, 5000))]);
 
   const { error } = await sb.auth.signInWithPassword({
     email: usernameToEmail(username),
@@ -57,31 +59,144 @@ export async function login(username: string, password: string) {
     return { success: false as const, error: error.message };
   }
 
-  const user = await getCurrentUser();
-  if (!user) return { success: false as const, error: 'Signed in, but no profile found' };
-  return { success: true as const, user };
+  setSigningOut(false);
+  const found = await checkSession();
+  if (found.state === 'unknown') {
+    return { success: false as const, error: 'Cannot reach the server. Check your signal and try again.' };
+  }
+  if (found.state === 'out') return { success: false as const, error: 'Signed in, but no profile found' };
+  return { success: true as const, user: found.user };
 }
 
-export async function logout(): Promise<void> {
-  await getSupabase()?.auth.signOut();
+/* Who is signed in on this phone, so the app can open before the server answers
+   and stay open when it cannot. A copy for the screen, not a permission: what a
+   person may read or change is decided by the database, every time. */
+const LS_SESSION_USER = 'zl_session_user';
+/* Set the moment somebody signs out, cleared when it has gone through. Without
+   it, closing a shared tablet straight after signing out (or signing out with no
+   signal) left the session in storage, and the next person opened it as them. */
+const LS_SIGNING_OUT = 'zl_signing_out';
+
+export function rememberedUser(): User | null {
+  try {
+    if (localStorage.getItem(LS_SIGNING_OUT)) return null;
+    const u = JSON.parse(localStorage.getItem(LS_SESSION_USER) || 'null') as Partial<User> | null;
+    return u && typeof u.id === 'string' && typeof u.name === 'string' && typeof u.role === 'string'
+      ? (u as User)
+      : null;
+  } catch {
+    return null;
+  }
 }
 
-/** Resolves the signed-in auth session to a profile row. */
-export async function getCurrentUser(): Promise<User | null> {
+export function rememberUser(user: User | null): void {
+  try {
+    if (user) localStorage.setItem(LS_SESSION_USER, JSON.stringify(user));
+    else localStorage.removeItem(LS_SESSION_USER);
+  } catch {
+    /* storage blocked: they get the sign-in screen next time, as before */
+  }
+}
+
+export function setSigningOut(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(LS_SIGNING_OUT, '1');
+    else localStorage.removeItem(LS_SIGNING_OUT);
+  } catch {
+    /* non-fatal */
+  }
+}
+
+/** Where supabase-js keeps the session. Its own default name, spelled out. */
+const SESSION_KEY = SUPABASE_URL ? `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token` : '';
+
+function storedRefreshToken(): string | null {
+  try {
+    const s = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') as { refresh_token?: string } | null;
+    return s?.refresh_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** A sign-out still talking to the server. Signing in waits for it: the library
+ *  clears whatever session it finds when the answer comes back, and that must not
+ *  be the next person's. */
+let leaving: Promise<void> | null = null;
+
+/**
+ * Ends the session on THIS phone. The library's default ends it everywhere, so
+ * signing out of the shop tablet used to sign a seller out of their own phone.
+ */
+export function logout(): Promise<void> {
+  const run = async () => {
+    const token = storedRefreshToken();
+    try {
+      await getSupabase()?.auth.signOut({ scope: 'local' });
+    } catch {
+      /* no signal: finished by hand below */
+    }
+    // With no signal and a stale session the library gives up and leaves it
+    // behind. Only ever remove the one that was leaving.
+    if (token && storedRefreshToken() === token) localStorage.removeItem(SESSION_KEY);
+    setSigningOut(false);
+  };
+  const mine = run().finally(() => {
+    if (leaving === mine) leaving = null;
+  });
+  leaving = mine;
+  return mine;
+}
+
+/**
+ * Finish a sign-out that was cut short last time. By hand, with nothing to wait
+ * for, and before the library has read the session.
+ */
+export function finishSigningOut(): void {
+  try {
+    if (!localStorage.getItem(LS_SIGNING_OUT)) return;
+    localStorage.removeItem(SESSION_KEY);
+    setSigningOut(false);
+  } catch {
+    /* non-fatal */
+  }
+}
+
+/**
+ * Who the server says is signed in, and, separately, "could not ask".
+ *
+ * Those two used to be the same answer. A phone with no signal was told nobody
+ * was signed in, and a seller who opened the app in the back of the shop was
+ * thrown to a password screen that could not work either.
+ */
+export type SessionCheck = { state: 'in'; user: User } | { state: 'out' } | { state: 'unknown' };
+
+export async function checkSession(): Promise<SessionCheck> {
   const sb = getSupabase();
-  if (!sb) return null;
+  if (!sb) return { state: 'out' };
 
-  const { data: session } = await sb.auth.getUser();
-  if (!session.user) return null;
+  try {
+    const { data, error } = await sb.auth.getSession();
+    if (error) {
+      const couldNotAsk = !error.status || error.status >= 500 || error.status === 429;
+      return { state: couldNotAsk ? 'unknown' : 'out' };
+    }
+    if (!data.session) return { state: 'out' };
 
-  const { data, error } = await sb
-    .from('profiles')
-    .select('*')
-    .eq('id', session.user.id)
-    .maybeSingle();
-  if (error || !data) return null;
+    const { data: row, error: rowError } = await sb
+      .from('profiles')
+      .select('*')
+      .eq('id', data.session.user.id)
+      .maybeSingle();
+    if (rowError) return { state: 'unknown' };
+    // They have a session and no profile: the account was deleted.
+    if (!row) return { state: 'out' };
 
-  return toUser(data as ProfileRow, await managerUsernameFor((data as ProfileRow).manager_id));
+    const profile = row as ProfileRow;
+    return { state: 'in', user: toUser(profile, await managerUsernameFor(profile.manager_id)) };
+  } catch {
+    return { state: 'unknown' };
+  }
 }
 
 async function managerUsernameFor(managerId: string | null): Promise<string | undefined> {
@@ -108,27 +223,34 @@ export async function getUsers(): Promise<User[]> {
  * A manager's team: the sellers who report to them, plus any seller at their
  * own shop who has not been assigned to a manager yet. Same rule as the roster
  * fallback in mockBackend, so a manager sees the same faces either way.
+ *
+ * An admin gets everybody. The owner belongs to neither shop and nobody reports
+ * to them, so the rule above matched no one, and the person who most needs this
+ * screen was the one person it was always empty for.
  */
 async function resolveTeamProfiles(managerId: string): Promise<ProfileRow[]> {
   const sb = getSupabase();
   if (!sb) return [];
 
-  const { data: mgr } = await sb
+  const { data: mgr, error: whoError } = await sb
     .from('profiles')
-    .select('location')
+    .select('role,location')
     .eq('id', managerId)
     .maybeSingle();
-  const location = (mgr as { location: string | null } | null)?.location ?? null;
+  if (whoError) throw whoError;
+  const me = mgr as { role: string; location: string | null } | null;
 
   const { data, error } = await sb
     .from('profiles')
     .select('*')
     .eq('role', 'employee')
     .order('name');
-  if (error || !data) return [];
+  // Not an empty team: a request that never arrived. The screen says so.
+  if (error) throw error;
 
+  if (me?.role === 'admin') return data as ProfileRow[];
   return (data as ProfileRow[]).filter(
-    (p) => p.manager_id === managerId || (p.manager_id === null && p.location === location)
+    (p) => p.manager_id === managerId || (p.manager_id === null && !!me && p.location === me.location)
   );
 }
 
@@ -193,7 +315,13 @@ export async function getTeamProgress(
   if (team.length === 0) return [];
   const ids = team.map((p) => p.id);
 
-  const { data: statsRows } = await sb.from('stats').select('*').in('user_id', ids);
+  // Without these everybody looks like they never started, and the manager would
+  // be chasing people who play every day. Better to say it did not load.
+  const { data: statsRows, error: statsError } = await sb
+    .from('stats')
+    .select('*')
+    .in('user_id', ids);
+  if (statsError) throw statsError;
   const statsById = new Map(
     ((statsRows as StatsSnapshotRow[] | null) ?? []).map((s) => [s.user_id, s])
   );
@@ -214,11 +342,12 @@ export async function getTeamProgress(
   // Street funnel over the last 7 days. `staff read sales` is scoped to the
   // manager's own team, so this returns only what they are allowed to coach on.
   const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const { data: saleRows } = await sb
+  const { data: saleRows, error: salesError } = await sb
     .from('sales')
     .select('user_id,kind,amount,product_id,occurred_at')
     .in('user_id', ids)
     .gte('occurred_at', sevenDaysAgo);
+  if (salesError) throw salesError;
   const streetByUser = new Map<string, StreetFunnel>();
   for (const row of (saleRows as
     | { user_id: string; kind: string; amount: number | null; product_id: string | null }[]

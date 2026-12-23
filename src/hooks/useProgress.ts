@@ -50,6 +50,7 @@ import {
 import { useAuthContext, clearPerUserState } from '@/contexts/AuthContext';
 import { isDatabaseConfigured } from '@/backend/mockBackend';
 import * as db from '@/backend/db';
+import { isStillRunning } from '../utils/streak';
 
 // ── localStorage keys ──
 const LS_LESSON_PROGRESS = 'zl_lesson_progress';
@@ -181,12 +182,6 @@ function getToday(): string {
   return dateKey(new Date());
 }
 
-function getYesterday(): string {
-  const d = new Date();
-  d.setDate(d.getDate() - 1);
-  return dateKey(d);
-}
-
 function loadJSON<T>(key: string, fallback: T): T {
   try {
     const raw = localStorage.getItem(key);
@@ -204,12 +199,6 @@ function saveJSON<T>(key: string, value: T): void {
     // Storage full or blocked. Losing a write is survivable; throwing from
     // inside a setState updater is not — it crashes to the ErrorBoundary.
   }
-}
-
-/** Has the streak lapsed (last activity older than yesterday)? */
-function hasStreakExpired(s: StreakData, today: string, yesterday: string): boolean {
-  if (!s.lastActiveDate) return false;
-  return s.lastActiveDate !== today && s.lastActiveDate !== yesterday;
 }
 
 // ── Server mirror ───────────────────────────────────────────────────────────
@@ -616,7 +605,6 @@ function useProgressState(): UseProgressReturn {
   // ── Streak Logic ──
   const updateStreak = useCallback((): StreakData => {
     const today = getToday();
-    const yesterday = getYesterday();
 
     setStreak((prev) => {
       let { current, best, lastActiveDate } = prev;
@@ -629,13 +617,13 @@ function useProgressState(): UseProgressReturn {
       } else if (lastActiveDate === today) {
         // Already active today — no streak change
         // keep current values
-      } else if (lastActiveDate === yesterday) {
-        // Was active yesterday, continued today
+      } else if (isStillRunning(lastActiveDate, today)) {
+        // Back again, days off included
         current += 1;
         best = Math.max(best, current);
         lastActiveDate = today;
       } else {
-        // Gap of 2+ days — reset
+        // Longer than days off: start again
         current = 1;
         best = Math.max(best, current);
         lastActiveDate = today;
@@ -753,10 +741,11 @@ function useProgressState(): UseProgressReturn {
    *
    * The expiry is now written by the effect below instead.
    */
-  const getCurrentStreak = useCallback((): number => {
-    if (!streak.lastActiveDate) return 0;
-    return hasStreakExpired(streak, getToday(), getYesterday()) ? 0 : streak.current;
-  }, [streak]);
+  const { current: run, lastActiveDate: lastCounted } = streak;
+  const getCurrentStreak = useCallback(
+    (): number => (isStillRunning(lastCounted, getToday()) ? run : 0),
+    [run, lastCounted]
+  );
 
   const getBestStreak = useCallback((): number => streak.best, [streak.best]);
 

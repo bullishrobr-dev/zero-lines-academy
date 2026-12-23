@@ -73,6 +73,8 @@ export const PER_USER_KEYS = [
    * Backed up, so a new phone still knows today has been played.
    */
   'zl_daily_customer',
+  /* Rush hour: their own best, and the lines that beat them. */
+  'zl_rush',
 ] as const;
 
 /**

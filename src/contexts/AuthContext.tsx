@@ -19,6 +19,7 @@ import {
   type ReactNode,
 } from 'react';
 import * as backend from '../backend/mockBackend';
+import * as db from '../backend/db';
 import type { User } from '../backend/types';
 import { claimDeviceFor, clearPerUserState, releaseDeviceFrom } from '../utils/deviceVault';
 import { backUpNow, restoreFromCloud } from '../hooks/useCloudBackup';
@@ -34,7 +35,9 @@ interface AuthContextType {
   isLoading: boolean;
   login: (username: string, password: string) => Promise<{ success: boolean; error?: string }>;
   logout: () => void;
-  refreshUser: () => void;
+  /** Read the account again. Pass what is already known to have changed, and the
+   *  screen has it at once instead of after the server answers. */
+  refreshUser: (known?: Partial<SafeUser>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
@@ -55,51 +58,67 @@ export { clearPerUserState };
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   /*
-   * Roster path: localStorage is synchronous, so seed during the first render.
-   * Loading it in an effect meant the route guards saw isAuthenticated: false
-   * on first paint and could bounce a signed-in seller to /auth.
-   *
-   * Database path: the session has to be fetched, so start empty and resolve
-   * below. isLoading keeps the guards from redirecting while that is in flight.
+   * Seeded during the first render, from the phone. Loading it in an effect
+   * meant the route guards saw isAuthenticated: false on first paint and could
+   * bounce a signed-in seller to /auth. With the database, this is who the phone
+   * remembers, and the server is asked straight afterwards.
    */
-  const [user, setUser] = useState<SafeUser | null>(() =>
-    backend.isDatabaseConfigured ? null : backend.getCurrentUser()
-  );
-  const [isLoading, setIsLoading] = useState(backend.isDatabaseConfigured);
-  /** Bumped on every sign-in and sign-out, so a slow sign-out cannot end a newer session. */
+  const [user, setUser] = useState<SafeUser | null>(() => backend.getCurrentUser());
+  /* Only somebody the phone does not know has to wait for the server. */
+  const [isLoading, setIsLoading] = useState(backend.isDatabaseConfigured && !user);
+  /** Bumped on every sign-in and sign-out, so a slow answer cannot undo a newer one. */
   const authGeneration = useRef(0);
+
+  /** Ask the server who this is. "Could not ask" changes nothing on screen. */
+  const recheck = useCallback(async (): Promise<db.SessionCheck['state']> => {
+    const generation = authGeneration.current;
+    const found = await db.checkSession();
+    if (authGeneration.current !== generation || found.state === 'unknown') return 'unknown';
+    const now = found.state === 'in' ? found.user : null;
+    db.rememberUser(now);
+    // Same person, nothing changed: keep the object, so nothing re-renders.
+    setUser((was) => (JSON.stringify(was) === JSON.stringify(now) ? was : now));
+    return found.state;
+  }, []);
 
   useEffect(() => {
     if (!backend.isDatabaseConfigured) return;
-    let cancelled = false;
+    // A sign-out that never finished (no signal, or the tablet was closed) is
+    // finished first, before anybody can be let back in on that session.
+    db.finishSigningOut();
 
-    /*
-     * Never let a slow network hold the app on a blank loading screen. If the
-     * session has not resolved in a few seconds — patchy signal in the street,
-     * or a free-tier database waking up — fall through to the sign-in page,
-     * which is somewhere the seller can actually act.
-     */
-    const giveUp = setTimeout(() => {
-      if (!cancelled) setIsLoading(false);
-    }, 8000);
+    let settled = false;
+    let asking = false;
 
-    const settle = (u: SafeUser | null) => {
-      if (cancelled) return;
-      clearTimeout(giveUp);
-      setUser(u);
+    const ask = async () => {
+      if (settled || asking) return;
+      asking = true;
+      settled = (await recheck()) !== 'unknown';
+      asking = false;
       setIsLoading(false);
     };
 
-    backend
-      .getCurrentUserAsync()
-      .then(settle)
-      .catch(() => settle(null));
+    /*
+     * Never let a slow network hold the app on a blank loading screen. If the
+     * session has not resolved in a few seconds, fall through to the sign-in
+     * page, which is somewhere a person this phone does not know can act.
+     */
+    const giveUp = setTimeout(() => setIsLoading(false), 8000);
+    void ask();
 
-    return () => {
-      cancelled = true;
-      clearTimeout(giveUp);
+    // No answer the first time: ask again when there is a chance of one.
+    const again = () => {
+      if (document.visibilityState === 'visible') void ask();
     };
-  }, []);
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
+    return () => {
+      settled = true;
+      clearTimeout(giveUp);
+      window.removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', again);
+    };
+  }, [recheck]);
 
   /*
    * `isLoading` means "we are still working out who is signed in", and every
@@ -120,6 +139,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // screens read storage, so they open on the restored figures.
       claimDeviceFor(result.user.id);
       await restoreFromCloud(result.user.id);
+      if (backend.isDatabaseConfigured) db.rememberUser(result.user);
+      setIsLoading(false);
       setUser(result.user);
       return { success: true };
     }
@@ -129,6 +150,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = useCallback(() => {
     const leaving = user?.id;
+    if (backend.isDatabaseConfigured) {
+      db.rememberUser(null);
+      db.setSigningOut(true);
+    }
     if (!leaving) {
       backend.logout();
       setUser(null);
@@ -151,9 +176,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     });
   }, [user]);
 
-  const refreshUser = useCallback(() => {
-    void backend.getCurrentUserAsync().then(setUser);
-  }, []);
+  const refreshUser = useCallback(
+    (known?: Partial<SafeUser>) => {
+      if (!backend.isDatabaseConfigured) {
+        setUser(backend.getCurrentUser());
+        return;
+      }
+      if (user && known) {
+        const next = { ...user, ...known };
+        db.rememberUser(next);
+        setUser(next);
+      }
+      void recheck();
+    },
+    [user, recheck]
+  );
 
   const value = useMemo<AuthContextType>(
     () => ({

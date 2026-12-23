@@ -32,6 +32,7 @@ import {
   ExternalLink,
   KeyRound,
   MapPin,
+  MessageCircle,
   Search,
   Shield,
   User as UserIcon,
@@ -44,6 +45,7 @@ import {
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuthContext } from '../contexts/AuthContext';
 import LoadingScreen from '../components/LoadingScreen';
+import { LoginMessage } from '../components/GetThemIn';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import * as backend from '../backend/mockBackend';
 import * as db from '../backend/db';
@@ -142,6 +144,7 @@ const COPY = {
   },
   copyPassword: { en: 'Copy the password', es: 'Copiar la contraseña' },
   copyLogin: { en: 'Copy both', es: 'Copiar los dos' },
+  sendLogin: { en: 'Send it on WhatsApp', es: 'Mándaselo por WhatsApp' },
   copied: { en: 'Copied', es: 'Copiado' },
   theCode: { en: 'The line to commit', es: 'La línea que subir' },
   copyCode: { en: 'Copy the code', es: 'Copiar el código' },
@@ -874,6 +877,7 @@ function AddPersonSheet({
   const [createError, setCreateError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Created | null>(null);
+  const [sending, setSending] = useState(false);
 
   const live = backend.isDatabaseConfigured;
 
@@ -952,7 +956,37 @@ function AddPersonSheet({
     setBusy(false);
   };
 
+  if (result && sending) {
+    return (
+      <Sheet
+        title={c('sendLogin')}
+        subtitle={result.name}
+        onClose={() => setSending(false)}
+        closeLabel={c('close')}
+      >
+        <LoginMessage
+          login={{ ...result, isNew: true, picksOwn: !result.snippet }}
+          shop={location}
+          onBack={() => setSending(false)}
+        />
+      </Sheet>
+    );
+  }
+
   if (result) {
+    /* With no database the account is not real until the commit lands, so the
+       button waits underneath those steps instead of sending them to a login
+       that does not work yet. */
+    const send = (
+      <button
+        type="button"
+        onClick={() => setSending(true)}
+        className="btn-primary w-full px-3 text-body-small"
+      >
+        <MessageCircle size={16} aria-hidden />
+        {c('sendLogin')}
+      </button>
+    );
     return (
       <Sheet
         title={result.snippet ? c('ready') : c('created')}
@@ -976,6 +1010,7 @@ function AddPersonSheet({
               {c('passwordWarning')}
             </p>
             <div className="mt-3 space-y-2">
+              {!result.snippet && send}
               <CopyRow
                 value={result.password}
                 label={c('copyPassword')}
@@ -998,6 +1033,7 @@ function AddPersonSheet({
               <CopyRow value={result.snippet} label={c('copyCode')} copiedLabel={c('copied')} />
               <Steps items={[c('stepCopy'), c('stepOpen'), c('stepPaste'), c('stepCommit')]} />
               <GitHubLink label={c('openOnGitHub')} />
+              {send}
             </section>
           ) : (
             /* The account already exists. There is nothing else to do, and
@@ -1008,7 +1044,7 @@ function AddPersonSheet({
             </p>
           )}
 
-          <button type="button" onClick={onClose} className="btn-primary w-full">
+          <button type="button" onClick={onClose} className="btn-quiet w-full">
             {c('done')}
           </button>
         </div>
@@ -1224,6 +1260,7 @@ function ResetPasswordSheet({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [issued, setIssued] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
 
   const reset = async () => {
     if (busy) return;
@@ -1240,6 +1277,29 @@ function ResetPasswordSheet({
     }
     setIssued(password);
   };
+
+  if (issued && sending) {
+    return (
+      <Sheet
+        title={c('sendLogin')}
+        subtitle={person.name}
+        onClose={() => setSending(false)}
+        closeLabel={c('close')}
+      >
+        <LoginMessage
+          login={{
+            name: person.name,
+            username: person.username,
+            password: issued,
+            isNew: false,
+            picksOwn: true,
+          }}
+          shop={person.location}
+          onBack={() => setSending(false)}
+        />
+      </Sheet>
+    );
+  }
 
   if (issued) {
     return (
@@ -1258,6 +1318,14 @@ function ResetPasswordSheet({
               {c('passwordWarning')}
             </p>
             <div className="mt-3 space-y-2">
+              <button
+                type="button"
+                onClick={() => setSending(true)}
+                className="btn-primary w-full px-3 text-body-small"
+              >
+                <MessageCircle size={16} aria-hidden />
+                {c('sendLogin')}
+              </button>
               <CopyRow
                 value={issued}
                 label={c('copyPassword')}
@@ -1274,7 +1342,7 @@ function ResetPasswordSheet({
 
           <p className="text-caption leading-5 text-ink-3">{c('resetNote')}</p>
 
-          <button type="button" onClick={onClose} className="btn-primary w-full">
+          <button type="button" onClick={onClose} className="btn-quiet w-full">
             {c('done')}
           </button>
         </div>

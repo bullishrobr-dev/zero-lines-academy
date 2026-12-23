@@ -94,9 +94,10 @@ export default function SetPasswordPage() {
 
       if (!result.success) return setError(result.error);
 
-      // Pull the cleared flag back down before leaving, or the guard in App.tsx
-      // sends them straight back here.
-      refreshUser();
+      // Clear the flag here and now. Waiting for the server to say so meant the
+      // guard in App.tsx sent every new seller straight back to this form, empty,
+      // as if the password they had just chosen had not been saved.
+      refreshUser({ mustChangePassword: false });
       navigate(forced ? '/home' : '/profile', { replace: true });
     },
     [busy, password, again, c.tooShort, c.mismatch, refreshUser, navigate, forced]

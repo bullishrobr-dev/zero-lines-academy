@@ -49,6 +49,7 @@ import {
   FileText,
   KeyRound,
   MapPin,
+  MessageCircle,
   Smartphone,
   UserMinus,
   UserPlus,
@@ -59,6 +60,7 @@ import {
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuthContext } from '../contexts/AuthContext';
 import LoadingScreen from '../components/LoadingScreen';
+import GetThemIn, { LoginMessage } from '../components/GetThemIn';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import * as backend from '../backend/mockBackend';
 import * as db from '../backend/db';
@@ -141,7 +143,18 @@ const COPY = {
     en: 'Add a seller and they appear here as soon as the roster commit lands.',
     es: 'Añade a un vendedor y aparecerá aquí en cuanto se suba el commit del equipo.',
   },
+  noEmployeesSubLive: {
+    en: 'Add a seller and they appear here straight away.',
+    es: 'Añade a un vendedor y aparece aquí al momento.',
+  },
+  notLoaded: { en: 'It did not load', es: 'No se ha cargado' },
+  notLoadedSub: {
+    en: 'No signal, by the look of it. Your team is fine, this phone just cannot see them.',
+    es: 'Parece que no hay cobertura. Tu equipo está bien, es que este móvil no lo ve.',
+  },
+  tryAgain: { en: 'Try again', es: 'Probar otra vez' },
   noData: { en: 'No data on this device', es: 'Sin datos en este dispositivo' },
+  noDataLive: { en: 'Nothing yet', es: 'Todavía nada' },
   progress: { en: 'Progress', es: 'Progreso' },
   lessons: { en: 'Lessons', es: 'Lecciones' },
   quizAvg: { en: 'Quiz avg', es: 'Media test' },
@@ -233,6 +246,7 @@ const COPY = {
   },
   copyPassword: { en: 'Copy the password', es: 'Copiar la contraseña' },
   copyLogin: { en: 'Copy both', es: 'Copiar los dos' },
+  sendLogin: { en: 'Send it on WhatsApp', es: 'Mándaselo por WhatsApp' },
   theCode: { en: 'The line to commit', es: 'La línea que subir' },
   copyCode: { en: 'Copy the code', es: 'Copiar el código' },
   openOnGitHub: { en: 'Open the file on GitHub', es: 'Abrir el archivo en GitHub' },
@@ -372,6 +386,8 @@ export default function ManagerDashboard() {
   const locale = isEs ? 'es-ES' : 'en-GB';
 
   const [team, setTeam] = useState<EmployeeProgress[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [stats, setStats] = useState<{
     avgCompletion: number;
     top: string;
@@ -395,22 +411,27 @@ export default function ManagerDashboard() {
         if (!cancelled) setTeam([]);
         return;
       }
-      const data = await backend.getTeamProgress(user.id);
-      const s = await backend.getTeamStats(user.id);
-      if (cancelled) return;
-      setTeam(data);
-      setStats({
+      try {
+        const data = await backend.getTeamProgress(user.id);
+        const s = await backend.getTeamStats(user.id);
+        if (cancelled) return;
+        setFailed(false);
+        setTeam(data);
+        setStats({
           avgCompletion: s.avgCompletion,
           top: s.topPerformer,
           atRisk: s.atRiskCount,
           teamConversion: s.teamConversion,
           topConversion: s.topConversion,
         });
+      } catch {
+        if (!cancelled) setFailed(true);
+      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, attempt]);
 
   /** Re-read the team after adding or removing someone. */
   const refreshTeam = useCallback(() => {
@@ -455,6 +476,27 @@ export default function ManagerDashboard() {
     [c]
   );
 
+  if (team === null && failed) {
+    return (
+      <div className="flex min-h-full flex-col items-center justify-center bg-background px-5 text-center">
+        <h1 className="text-h2 text-ink">{c('notLoaded')}</h1>
+        <p className="mt-2 max-w-[34ch] text-body-small text-ink-2">{c('notLoadedSub')}</p>
+        <button
+          type="button"
+          onClick={() => {
+            setFailed(false);
+            setAttempt((n) => n + 1);
+          }}
+          className="btn-primary mt-5"
+        >
+          {c('tryAgain')}
+        </button>
+        <button type="button" onClick={() => navigate('/profile')} className="btn-quiet mt-3">
+          {c('back')}
+        </button>
+      </div>
+    );
+  }
   if (team === null) return <LoadingScreen />;
 
   if (selected) {
@@ -514,6 +556,13 @@ export default function ManagerDashboard() {
               accent="violet"
             />
           </div>
+        )}
+
+        {/* Who is not using it, and the message that brings them back. Up here
+            because it is the one thing on this screen he can do something about
+            in ten seconds. */}
+        {team.length > 0 && (
+          <GetThemIn team={team} live={backend.isDatabaseConfigured} shop={user?.location ?? null} />
         )}
 
         {/* Derived figures only exist where there is data to derive them from. */}
@@ -630,7 +679,7 @@ export default function ManagerDashboard() {
               <Users size={28} className="mx-auto mb-2 text-line-strong" aria-hidden />
               <p className="text-body-small font-semibold text-ink">{c('noEmployees')}</p>
               <p className="mx-auto mt-1 max-w-[30ch] text-caption leading-5 text-ink-3">
-                {c('noEmployeesSub')}
+                {c(backend.isDatabaseConfigured ? 'noEmployeesSubLive' : 'noEmployeesSub')}
               </p>
               <button type="button" onClick={() => setAdding(true)} className="btn-primary mt-4">
                 <UserPlus size={16} aria-hidden />
@@ -848,7 +897,7 @@ function EmployeeCard({
         {/* No bar at all — a 0% bar is a measurement, and there is none. */}
         {!status && !hasStreet && (
           <div className="mt-3">
-            <NoDataLine label={c('noData')} />
+            <NoDataLine label={c(backend.isDatabaseConfigured ? 'noDataLive' : 'noData')} />
           </div>
         )}
       </button>
@@ -911,7 +960,7 @@ function EmployeeDetail({
                 <span className="text-caption text-ink-2">{statusLabel(status.key)}</span>
               </>
             ) : (
-              <NoDataLine label={c('noData')} />
+              <NoDataLine label={c(backend.isDatabaseConfigured ? 'noDataLive' : 'noData')} />
             )}
             <span className="ml-1 inline-flex items-center gap-1 text-caption capitalize text-ink-3">
               <MapPin size={11} aria-hidden />
@@ -1135,6 +1184,7 @@ function AddSellerSheet({
   const [createError, setCreateError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<Created | null>(null);
+  const [sending, setSending] = useState(false);
 
   const live = backend.isDatabaseConfigured;
 
@@ -1204,7 +1254,37 @@ function AddSellerSheet({
     setBusy(false);
   };
 
+  if (result && sending) {
+    return (
+      <Sheet
+        title={c('sendLogin')}
+        subtitle={result.name}
+        onClose={() => setSending(false)}
+        closeLabel={c('back')}
+      >
+        <LoginMessage
+          login={{ ...result, isNew: true, picksOwn: !result.snippet }}
+          shop={location}
+          onBack={() => setSending(false)}
+        />
+      </Sheet>
+    );
+  }
+
   if (result) {
+    /* With no database the account is not real until the commit lands, so the
+       button waits underneath those steps instead of sending them to a login
+       that does not work yet. */
+    const send = (
+      <button
+        type="button"
+        onClick={() => setSending(true)}
+        className="btn-primary w-full px-3 text-body-small"
+      >
+        <MessageCircle size={16} aria-hidden />
+        {c('sendLogin')}
+      </button>
+    );
     return (
       <Sheet
         title={result.snippet ? c('ready') : c('created')}
@@ -1228,6 +1308,7 @@ function AddSellerSheet({
               {c('passwordWarning')}
             </p>
             <div className="mt-3 space-y-2">
+              {!result.snippet && send}
               <CopyRow
                 value={result.password}
                 label={c('copyPassword')}
@@ -1250,6 +1331,7 @@ function AddSellerSheet({
               <CopyRow value={result.snippet} label={c('copyCode')} copiedLabel={c('copied')} />
               <Steps items={[c('stepCopy'), c('stepOpen'), c('stepPaste'), c('stepCommit')]} />
               <GitHubLink label={c('openOnGitHub')} />
+              {send}
             </section>
           ) : (
             /* The account already exists. There is nothing else to do, and
@@ -1260,7 +1342,7 @@ function AddSellerSheet({
             </p>
           )}
 
-          <button type="button" onClick={onClose} className="btn-primary w-full">
+          <button type="button" onClick={onClose} className="btn-quiet w-full">
             {c('done')}
           </button>
         </div>

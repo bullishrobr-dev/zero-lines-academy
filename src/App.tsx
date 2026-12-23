@@ -44,6 +44,7 @@ const StreetTrackerPage = lazy(() => import('./pages/StreetTrackerPage'));
 const SetPasswordPage   = lazy(() => import('./pages/SetPasswordPage'));
 const SettingsPage      = lazy(() => import('./pages/SettingsPage'));
 const DailyCustomerPage = lazy(() => import('./pages/DailyCustomerPage'));
+const RushPage          = lazy(() => import('./pages/RushPage'));
 
 /* ── Warm the bottom-nav chunks ──
    Every destination is its own JS chunk, so the first tap on a tab has to
@@ -114,7 +115,7 @@ function RequireAuth({ children }: { children: ReactElement }) {
   if (isLoading) return <LoadingScreen />;
   if (!isAuthenticated) {
     // Remember where they were headed so sign-in can return them there.
-    return <Navigate to="/auth" replace state={{ from: routerLocation.pathname }} />;
+    return <Navigate to="/auth" replace state={{ from: routerLocation.pathname + routerLocation.search }} />;
   }
   /* Somebody else picked the password they are using — their account was just
      made, or an admin reset it. Nothing else opens until they replace it. */
@@ -239,6 +240,7 @@ export default function App() {
                     <Route path="/shift-checkin" element={<RequireAuth><ShiftCheckIn /></RequireAuth>} />
                     <Route path="/end-of-shift" element={<RequireAuth><EndOfShift /></RequireAuth>} />
                     <Route path="/customer" element={<RequireAuth><DailyCustomerPage /></RequireAuth>} />
+                    <Route path="/rush" element={<RequireAuth><RushPage /></RequireAuth>} />
                     <Route path="/leaderboard" element={<RequireAuth><LeaderboardPage /></RequireAuth>} />
                     <Route path="/street-tracker" element={<RequireAuth><StreetTrackerPage /></RequireAuth>} />
 
