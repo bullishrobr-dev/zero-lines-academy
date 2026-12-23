@@ -68,6 +68,7 @@ async function run(width, lang) {
       '/street-tracker', '/end-of-shift', '/shift-checkin', '/profile', '/settings',
       '/quizzes', '/exercises', '/leaderboard', '/first-day', '/flashcards', '/manager',
       '/lesson/stop-1', '/lesson/close-1', '/lesson/close-handover', '/lesson/O1', '/lesson/S2',
+      '/customer',
     ];
     let worstOverflow = 0;
     let worstRoute = '';
@@ -227,6 +228,52 @@ async function run(width, lang) {
     ok('finishing a lesson pays XP', xpAfterLesson > xpBeforeLesson, `${xpBeforeLesson} → ${xpAfterLesson}`);
     ok('finishing a lesson is recorded', lessonFlagged, lessonFlagged ? '' : 'stop-2 not flagged complete');
 
+    /*
+     * Customer of the Day, played clean from the street to the money.
+     *
+     * Four promises, and each is one a seller would notice being broken: the
+     * price on the screen is the price that was saved, it pays, a second look
+     * the same day shows the result instead of handing out another go, and
+     * practising afterwards cannot touch the score.
+     */
+    const book = () => page.evaluate(() => {
+      const all = JSON.parse(localStorage.getItem('zl_daily_customer') || '{}');
+      return Object.values(all)[0] || null;
+    });
+    const xpNow = () => page.evaluate(() => Number(localStorage.getItem('zl_xp') || 0));
+    const playThrough = async (score) => {
+      for (let i = 0; i < 5; i++) {
+        const line = page.locator(`[data-move="${score}"]`);
+        if (!(await line.count())) break;
+        await line.click();
+        await page.locator('[role="status"] button.btn-primary').click();
+        await page.waitForTimeout(450);
+      }
+    };
+    await page.goto(`${BASE}/?smoke=customer#/customer`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(1200);
+    const xpBeforeCustomer = await xpNow();
+    await playThrough(100);
+    await page.waitForTimeout(3500); // the price falling down the ladder
+    const played = await book();
+    const xpAfterCustomer = await xpNow();
+    const resultText = await text(page);
+    ok('a clean game sells to the customer of the day',
+      played?.scores?.length === 5 && played.paid > 0 && resultText.includes(String(played.paid)),
+      JSON.stringify(played));
+    ok('selling to them pays XP', xpAfterCustomer === xpBeforeCustomer + 30, `${xpBeforeCustomer} → ${xpAfterCustomer}`);
+
+    await page.goto(`${BASE}/?smoke=customer2#/customer`, { waitUntil: 'networkidle' });
+    await page.waitForTimeout(1200);
+    const secondGo = await page.locator('[data-move]').count();
+    await page.getByRole('button', { name: /Practise|Practicar/ }).click();
+    await page.waitForTimeout(500);
+    await playThrough(0);
+    const afterPractice = await book();
+    ok('one scored go a day, and practice never touches it',
+      secondGo === 0 && JSON.stringify(afterPractice) === JSON.stringify(played) && (await xpNow()) === xpAfterCustomer,
+      `${secondGo} lines offered on return, ${JSON.stringify(afterPractice)}`);
+
     ok('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
   } finally {
     await browser.close();
@@ -327,7 +374,7 @@ async function otherShop() {
     const ROUTES = [
       '/home', '/cheat-sheets/prices', '/street-tracker', '/quizzes', '/exercises',
       '/flashcards', '/profile', '/lesson/close-1', '/lesson/close-market',
-      '/lesson/O1', '/lesson/close-demo', '/lesson/S2',
+      '/lesson/O1', '/lesson/close-demo', '/lesson/S2', '/customer',
     ];
     let euros = '';
     let pounds = 0;
@@ -348,34 +395,37 @@ async function otherShop() {
   }
 }
 
-await run(390, 'en');
-await run(320, 'es');
-await otherShop();
+/*
+ * The four blocks each open their own browser and share nothing, so they can
+ * run side by side: ZL_ONLY=390, 320, gibraltar or offline picks one. With
+ * nothing set the whole suite runs, exactly as before.
+ */
+const ONLY = process.env.ZL_ONLY || '';
+const wanted = (block) => !ONLY || ONLY === block;
+
+if (wanted('390')) await run(390, 'en');
+if (wanted('320')) await run(320, 'es');
+if (wanted('gibraltar')) await otherShop();
 
 /*
- * The offline block does not run on CI, and that is a deliberate, measured
- * decision rather than a shrug — the workflow sets ZL_SKIP_OFFLINE=1.
+ * The offline block, and the lesson in it.
  *
- * WHAT WAS MEASURED. On a real browser here, with the network genuinely cut:
- * the app precaches 113 files, opens cold with no signal, and serves a lesson
- * never opened online. Throttled to 6x and then 20x slower CPU, a cold offline
- * open recovered three times out of three. That is the seller's experience and
- * it works.
+ * For months this was skipped on CI with a long, careful note explaining that
+ * the runner's offline emulation cut the service worker off, that the check
+ * could not pass there, and that it had nothing to do with the app. It did have
+ * something to do with the app. The preview server answers `Vary: Origin`, a
+ * `<script crossorigin>` request carries an Origin header, and sw.js looked its
+ * own cache up in a way that treats those as two different files. The boot
+ * script was cached and the lookup missed it.
  *
- * On the GitHub runner the same block fails every time — both assertions poll
- * for a full thirty seconds and see nothing, while the precache assertion in
- * the same run passes. So the cache is populated and the worker simply never
- * gets to serve from it: Playwright's offline emulation in that environment
- * cuts the service worker off too, which is an artifact of the harness rather
- * than anything a seller would hit.
- *
- * A check that cannot pass where it runs is worse than no check — it teaches
- * everyone to scroll past a red build. So it runs for a human, every time they
- * run the suite, and especially before touching public/sw.js. It does not gate
- * the build.
+ * It was found by killing the server instead of emulating offline and getting
+ * the same white screen. ZL_SKIP_OFFLINE=1 still skips the block, for a machine
+ * that truly cannot run it, but nothing sets it any more.
  */
-if (process.env.ZL_SKIP_OFFLINE === '1') {
-  console.log('\n═══ offline ═══\n  – skipped (ZL_SKIP_OFFLINE=1). Run locally before changing the service worker.');
+if (!wanted('offline')) {
+  // Asked for one of the others.
+} else if (process.env.ZL_SKIP_OFFLINE === '1') {
+  console.log('\n═══ offline ═══\n  – skipped (ZL_SKIP_OFFLINE=1).');
 } else {
   await offline();
 }

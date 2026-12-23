@@ -12,7 +12,18 @@ independently described the same underlying problem in their own vocabulary.
 
 ## Progress log
 
-Shipped since this plan was written (builds 8–24):
+Shipped since this plan was written.
+
+**Build 66 (a reason to open it):**
+- **Customer of the Day.** Fourteen written customers, one a day, the same in both
+  shops, English and Spanish. One go, five moments, and the score is the price
+  they paid. Nothing to type. See the section in CLAUDE.md. After fourteen days
+  they come round again with the lines in a different order, so the next useful
+  thing here is more customers, best taken from ones the shops really had.
+- **The app opens with no signal on every host now.** The service worker was
+  missing its own cached boot files whenever the server sent `Vary: Origin`.
+
+(builds 8–24):
 
 **Builds 18–24 (the journal, the shift, the sale itself, and what we say):**
 - **The journal** — Log-a-sale became a journal that works during the shift: a

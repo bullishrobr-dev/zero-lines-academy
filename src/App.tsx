@@ -43,6 +43,7 @@ const LeaderboardPage   = lazy(() => import('./pages/LeaderboardPage'));
 const StreetTrackerPage = lazy(() => import('./pages/StreetTrackerPage'));
 const SetPasswordPage   = lazy(() => import('./pages/SetPasswordPage'));
 const SettingsPage      = lazy(() => import('./pages/SettingsPage'));
+const DailyCustomerPage = lazy(() => import('./pages/DailyCustomerPage'));
 
 /* ── Warm the bottom-nav chunks ──
    Every destination is its own JS chunk, so the first tap on a tab has to
@@ -237,6 +238,7 @@ export default function App() {
                     <Route path="/flashcard-decks" element={<RequireAuth><FlashcardDeckPage /></RequireAuth>} />
                     <Route path="/shift-checkin" element={<RequireAuth><ShiftCheckIn /></RequireAuth>} />
                     <Route path="/end-of-shift" element={<RequireAuth><EndOfShift /></RequireAuth>} />
+                    <Route path="/customer" element={<RequireAuth><DailyCustomerPage /></RequireAuth>} />
                     <Route path="/leaderboard" element={<RequireAuth><LeaderboardPage /></RequireAuth>} />
                     <Route path="/street-tracker" element={<RequireAuth><StreetTrackerPage /></RequireAuth>} />
 

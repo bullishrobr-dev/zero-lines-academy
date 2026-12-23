@@ -598,6 +598,15 @@ export const NUDGES: Nudge[] = [
     body: `Picture the one you nearly had. What would you say to them differently right now?`,
     bodyEs: `Piensa en el que casi tenías. ¿Qué le dirías ahora mismo que no le dijiste?`,
   },
+  {
+    id: 'd-daily-customer',
+    kind: 'drill',
+    title: 'Today\'s customer is waiting',
+    titleEs: 'El cliente de hoy te espera',
+    body: `Street's dead? One customer, five lines, one minute. See what you get out of them.`,
+    bodyEs: `¿La calle muerta? Un cliente, cinco frases, un minuto. A ver cuánto le sacas.`,
+    route: '/customer',
+  },
 ];
 
 // ── Picking ──────────────────────────────────────────────────────────────────

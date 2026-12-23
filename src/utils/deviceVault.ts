@@ -68,6 +68,11 @@ export const PER_USER_KEYS = [
    */
   'zl_comeback_done',
   'zl_comeback_reps',
+  /*
+   * Customer of the Day: the lines they picked and what each customer paid.
+   * Backed up, so a new phone still knows today has been played.
+   */
+  'zl_daily_customer',
 ] as const;
 
 /**

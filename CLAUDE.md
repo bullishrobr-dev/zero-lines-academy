@@ -420,15 +420,19 @@ a 320px sweep that came back clean having never got past the sign-in screen.
 ```
 npm run build:test                                  # backend + roster swapped out
 npx vite preview --config vite.test.config.ts --outDir dist-test --port 4173
-npm run test:smoke                                  # 21 checks, both languages
+npm run test:smoke                                  # 27 checks, both languages
 ```
+
+It is four independent blocks. `ZL_ONLY=390`, `320`, `gibraltar` or `offline`
+runs one, so four terminals finish it in about a minute.
 
 `test:smoke` walks every screen at 390px and 320px, checks the reward loop
 actually pays, proves a Gibraltar account never sees a euro price, and cuts the
 network to prove the app still opens and still serves a lesson it has never
-opened before. That last block is skipped on CI — it fails there for reasons
-that have nothing to do with the app — so run it yourself before touching
-`public/sw.js`.
+opened before. That last block was skipped on CI for months as a quirk of the
+runner. It was not one: the service worker honoured `Vary: Origin` on its own
+cache, so any server that sends that header got a white screen offline. Fixed in
+December 2026 and back on CI. If it goes red, believe it.
 
 ```
 npm run test:guards
@@ -468,6 +472,29 @@ the `device_backups` table so a new phone or a reinstall gets them back.
 - Renaming a key means reading the old name too. Never ship a delete.
 - `check-progress-survives.mjs` fails the build on an unregistered key, a direct
   delete of a progress key, `localStorage.clear()`, or a sign-out that wipes.
+
+## Customer of the Day
+
+`/customer`, and the first card on the home screen. One customer a day, the same
+one in both shops, five moments, three lines each, one go. The score is **the
+price they paid**, so a soft line costs a rung and two bad ones empty the chair.
+
+It asks for taps and nothing else, because nobody types on a shop floor, and it
+can be dropped in the middle when a real customer walks up.
+
+- Who they are: `src/data/dailyRoster.ts` (light, the home screen loads it). What
+  happens: `src/data/dailyCustomers.ts` (heavy, only the game does). The rules:
+  `src/utils/dailyCustomer.ts`. How to write a new one is at the top of the
+  second file. Add to the END of the roster, because the order is the calendar.
+- **The best line must not be the longest one.** The first fourteen were written
+  with it longest 77% of the time and nobody noticed by reading them.
+  `check-daily-customers.mjs` counts, and it also proves the money: a clean game
+  pays the best price, nobody sells under the floor.
+- The floor on the result screen always comes with the manager. Option B is only
+  ever a clean game on a customer who had two in them, never a rung.
+- What a customer paid stays with the seller. The XP counts, the price is not sent
+  to the manager's figures, and there is no board comparing sellers on it. They
+  can share it to the group themselves, which is their choice and not ours.
 
 ## The journal belongs to the seller
 

@@ -48,6 +48,7 @@ import BiggestLeak from '../components/BiggestLeak';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useAuthContext } from '../contexts/AuthContext';
 import DailyChallengeCard from '../components/DailyChallengeCard';
+import DailyCustomerCard from '../components/DailyCustomerCard';
 import DailyDose, { DailyDoseModal } from '../components/DailyDose';
 import XPToast from '../components/XPToast';
 import ConfettiCelebration from '../components/ConfettiCelebration';
@@ -553,6 +554,12 @@ export default function HomeDashboard() {
         animate="visible"
         className="space-y-7 px-5 pt-7"
       >
+        {/* ── Customer of the day ── First, because it is the one thing on this
+             screen that is different every time somebody opens it. ── */}
+        <motion.section variants={itemVariants}>
+          <DailyCustomerCard />
+        </motion.section>
+
         {/* ── On the floor ──
              This section is named for the moment a seller is standing up with
              somebody in front of them, and it used to contain the Leaderboard,

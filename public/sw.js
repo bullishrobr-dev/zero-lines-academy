@@ -21,8 +21,22 @@
  * Bump CACHE_VERSION on any change to this file to evict old caches.
  */
 
-const CACHE_VERSION = 'v20';
+const CACHE_VERSION = 'v21';
 const CACHE_NAME = `zero-lines-${CACHE_VERSION}`;
+
+/**
+ * Match on the address and nothing else.
+ *
+ * A cache lookup normally honours the response's `Vary` header. This worker
+ * downloads a file with a plain fetch; the page then asks for the same file from
+ * a `<script crossorigin>` tag, which adds an Origin header. On any server that
+ * answers `Vary: Origin` those two count as different files, so the boot script
+ * was sitting in the cache and the lookup still missed it: no signal, no app.
+ *
+ * Every file here is same-origin and named after its own contents, so there is
+ * only ever one version of it and `Vary` has nothing to tell us.
+ */
+const SAME_FILE = { ignoreVary: true };
 
 // Relative so the app still works when deployed under a sub-path
 // (vite.config.ts uses `base: './'`).
@@ -165,7 +179,7 @@ async function cacheEverything(cache, baseUrl) {
   for (let i = 0; i < urls.length; i += CONCURRENCY) {
     await Promise.allSettled(
       urls.slice(i, i + CONCURRENCY).map(async (url) => {
-        if (await cache.match(url)) return; // hashed names — a hit can never be stale
+        if (await cache.match(url, SAME_FILE)) return; // hashed names — a hit can never be stale
         await cache.add(url);
       })
     );
@@ -195,7 +209,7 @@ async function cacheShell(cache, html, baseUrl) {
   if (!urls.length) return;
   await Promise.allSettled(
     urls.map(async (url) => {
-      if (await cache.match(url)) return;
+      if (await cache.match(url, SAME_FILE)) return;
       await cache.add(url);
     })
   );
@@ -299,8 +313,8 @@ self.addEventListener('fetch', (event) => {
         })
         .catch(() =>
           caches
-            .match(request)
-            .then((cached) => cached || caches.match('./index.html'))
+            .match(request, SAME_FILE)
+            .then((cached) => cached || caches.match('./index.html', SAME_FILE))
             .then((cached) => cached || Response.error())
         )
     );
@@ -310,7 +324,7 @@ self.addEventListener('fetch', (event) => {
   // 2. Fingerprinted assets — cache first, they can never go stale.
   if (isHashedAsset(url)) {
     event.respondWith(
-      caches.match(request).then(
+      caches.match(request, SAME_FILE).then(
         (cached) =>
           cached ||
           fetch(request).then((response) => {
@@ -326,7 +340,7 @@ self.addEventListener('fetch', (event) => {
   // 3. Everything else — stale while revalidate.
   if (['image', 'style', 'script', 'font', 'manifest'].includes(request.destination)) {
     event.respondWith(
-      caches.match(request).then((cached) => {
+      caches.match(request, SAME_FILE).then((cached) => {
         const network = fetch(request)
           .then((response) => {
             const copy = response.clone();
