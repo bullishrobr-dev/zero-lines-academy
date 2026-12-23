@@ -68,7 +68,7 @@ const TARGETS = {
      anchor is a best line. */
   daily: {
     file: 'src/data/dailyCustomers.ts',
-    correct: `'"Then they need to see it on you first. Visa or Mastercard?"'`,
+    correct: `'"Then they need to see it on you first! Visa or Mastercard?"'`,
   },
   /* The later customers sit in files of their own, and a guard that names the
      first file reads fourteen of forty-two. */
