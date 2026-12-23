@@ -145,6 +145,20 @@ V.claimDeviceFor('ben'); write(ben);
 V.releaseDeviceFrom('ana');
 expectLive(ben, 'an old tab signs ana out while ben is in');
 
+// 6e. "Delete my journal" takes the journal, off the phone and out of the vault,
+//     and nothing else a seller earned.
+fresh();
+V.claimDeviceFor('ben'); write(ben);
+V.leaveInVault('ben', { zl_street_tracker: '[{"id":"older"}]', zl_xp: ben.zl_xp });
+V.deleteJournal('ben');
+V.keepDeviceFor('ben');
+for (const [k, v] of Object.entries(ben)) {
+  const isJournal = /^zl_(street|comeback)/.test(k);
+  const now = phone().getItem(k);
+  if (isJournal ? now !== null : now !== v) bad(`"Delete my journal": ${k} is ${now}, was ${v}`);
+}
+if (phone().getItem('zl_street_tracker') !== null) bad('"Delete my journal" left a copy in the vault');
+
 // 6d. Two copies of one key. The emptier one never wins, whichever way it goes.
 const F = await bundled('utils/fuller.ts');
 const J = JSON.stringify;
@@ -237,8 +251,7 @@ for (const file of walk(SRC)) {
       }
     }
     if (/clearPerUserState\(\)/.test(line) && !/function clearPerUserState/.test(line)) {
-      // The vault itself, and the seller's own "Reset everything".
-      if (rel !== 'utils/deviceVault.ts' && rel !== 'hooks/useProgress.ts') {
+      if (rel !== 'utils/deviceVault.ts') {
         bad(`${rel}:${i + 1}  calls clearPerUserState() — sign-out uses releaseDeviceFrom(), which keeps it`);
       }
     }

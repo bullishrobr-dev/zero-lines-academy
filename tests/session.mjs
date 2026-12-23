@@ -532,6 +532,14 @@ async function aNewPhone() {
   await p.page.waitForTimeout(1500);
   const mine = async () => `${JSON.parse((await p.held('zl_daily_streak')) || '{}').currentStreak} days, ${JSON.parse((await p.held('zl_flashcard_state')) || '{}').totalReviews} cards`;
   check('and has it all the next time it opens', (await mine()) === '41 days, 812 cards', await mine());
+
+  await p.page.evaluate((d) => localStorage.setItem('zl_street_tracker', d), diaryOf('me'));
+  await p.reopen('#/settings');
+  await p.page.getByRole('button', { name: /delete my journal/i }).click({ timeout: 8000 });
+  await p.page.getByRole('button', { name: /^delete it$/i }).click({ timeout: 8000 });
+  await p.page.waitForTimeout(2500);
+  const left = (await p.held('zl_street_tracker')) || '';
+  check('deleting the journal deletes it, and nothing else', !left.includes('private') && (await mine()) === '41 days, 812 cards' && (await p.held('zl_xp')) === '2000', `${left} ${await mine()}`);
   return p.close();
 }
 

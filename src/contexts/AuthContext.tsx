@@ -24,7 +24,6 @@ import type { User } from '../backend/types';
 import {
   BACKUP_KEYS,
   claimDeviceFor,
-  clearPerUserState,
   collect,
   deviceOwner,
   keepDeviceFor,
@@ -49,20 +48,6 @@ interface AuthContextType {
 }
 
 const AuthContext = createContext<AuthContextType | null>(null);
-
-/*
- * Which keys belong to the signed-in person, and what happens to them on
- * sign-in and sign-out, lives in utils/deviceVault.ts.
- *
- * This file used to DELETE them on sign-out and whenever a different account id
- * signed in. That is how upgrades cost sellers their progress: a release that
- * changed what an id looked like made the app think someone else had signed in,
- * and the real owner's flashcards, check-ins and streak were deleted on the
- * spot. They are put away under their owner now, and brought back when that
- * person signs in again. Re-exported so "Reset everything" in Settings, the one
- * deliberate wipe, keeps using the same single list.
- */
-export { clearPerUserState };
 
 /** Who the phone remembers, with their progress in place before a screen reads it. */
 function openAs(): SafeUser | null {

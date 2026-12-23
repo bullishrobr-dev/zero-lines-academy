@@ -47,7 +47,7 @@ import {
   isLessonUnlocked,
 
 } from '@/data/lessonTiers';
-import { useAuthContext, clearPerUserState } from '@/contexts/AuthContext';
+import { useAuthContext } from '@/contexts/AuthContext';
 import { isDatabaseConfigured } from '@/backend/mockBackend';
 import * as db from '@/backend/db';
 import { isStillRunning } from '../utils/streak';
@@ -156,7 +156,6 @@ export interface UseProgressReturn extends ProgressState {
   awardRepeatXP: (amount: number, title: string) => void;
   completeDailyChallenge: (xpReward?: number) => void;
   isDailyChallengeCompleted: () => boolean;
-  resetProgress: () => void;
   getActivityLog: () => ActivityItem[];
   getLessonsCompletedCount: () => number;
   getQuizzesPassedCount: () => number;
@@ -409,7 +408,7 @@ function useProgressState(): UseProgressReturn {
   const [activityLog, setActivityLog] = useState<ActivityItem[]>(() =>
     loadJSON<ActivityItem[]>(LS_ACTIVITY_LOG, [])
   );
-  const [tierProgress, setTierProgress] = useState<Record<string, boolean>>(() =>
+  const [tierProgress] = useState<Record<string, boolean>>(() =>
     loadJSON<Record<string, boolean>>(LS_TIER_PROGRESS, {})
   );
 
@@ -451,8 +450,6 @@ function useProgressState(): UseProgressReturn {
    * not the same as zero: it may just be a new phone.
    */
   const [heardFromServer, setHeardFromServer] = useState(false);
-  /** Set by resetProgress, so a local wipe is not mirrored up as a real zero. */
-  const justResetRef = useRef(false);
 
   const pushStatsToServer = useCallback(() => {
     if (!syncing || !pulledRef.current) return;
@@ -610,10 +607,6 @@ function useProgressState(): UseProgressReturn {
     if (!settledRef.current) {
       // The first pass is this instance mounting; the merge above owns that.
       settledRef.current = true;
-      return;
-    }
-    if (justResetRef.current) {
-      justResetRef.current = false;
       return;
     }
     const timer = window.setTimeout(pushStatsToServer, PUSH_DEBOUNCE_MS);
@@ -1031,30 +1024,6 @@ function useProgressState(): UseProgressReturn {
     return dailyChallenge.date === today && dailyChallenge.completed;
   }, [dailyChallenge]);
 
-  const resetProgress = useCallback(() => {
-    // Local only. Clearing this phone is not the same as saying the person
-    // never earned anything, so the wipe is never pushed — and the merge on the
-    // next sign-in will hand their real total back.
-    justResetRef.current = true;
-
-    setLessonProgress({});
-    setQuizScores({});
-    setStreak({ current: 0, best: 0, lastActiveDate: null });
-    setTotalXP(0);
-    setUserNameState('');
-    setDailyChallenge({ completed: false, date: null });
-    setActivityLog([]);
-    setTierProgress({});
-
-    /* One list, the same one sign-out uses. This used to name eight keys by
-       hand and miss zl_quiz_xp_awarded — the ledger of what each quiz has
-       already paid. Left behind, every quiz the seller had ever taken then
-       paid max(0, earned − earned) = nothing, permanently, with no way to
-       connect "quizzes stopped paying me" back to a button pressed in
-       Settings. Signing out was the only cure, and nobody would guess it. */
-    clearPerUserState();
-  }, []);
-
   const getActivityLog = useCallback((): ActivityItem[] => activityLog, [activityLog]);
 
   const getLessonsCompletedCount = useCallback((): number => {
@@ -1130,7 +1099,6 @@ function useProgressState(): UseProgressReturn {
     awardRepeatXP,
     completeDailyChallenge,
     isDailyChallengeCompleted,
-    resetProgress,
     getActivityLog,
     getLessonsCompletedCount,
     getQuizzesPassedCount,

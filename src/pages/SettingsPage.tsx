@@ -4,7 +4,7 @@
 // Split out of ProfilePage, which had grown into two screens wearing one coat:
 // a trophy cabinet (numbers, artefacts, activity) and a settings drawer. What
 // lives here is the drawer — the account facts, the preferences, the way out,
-// and the one button that can undo a month of work.
+// and the one button that deletes something for good: the journal.
 //
 // The helper components (SectionHeading, NavRow, FactRow, the accent table) are
 // deliberately duplicated from ProfilePage rather than shared: two page files
@@ -13,7 +13,7 @@
 //
 // Behaviour is carried over unchanged — the same `useTheme()` setters, the same
 // `setLanguage` + reload, the same shop switcher gated on `isLocked`, the same
-// confirm-then-`resetProgress()`, the same `logout()` then `/auth`.
+// `logout()` then `/auth`.
 // ─────────────────────────────────────────────────────────────────────────────
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -35,7 +35,7 @@ import {
   Monitor,
   Moon,
   Palette,
-  RotateCcw,
+  Trash2,
   Share2,
   Sun,
   type LucideIcon,
@@ -46,6 +46,7 @@ import { useAuthContext } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { useTheme, type ThemePreference } from '@/contexts/ThemeContext';
 import { useCurrency } from '@/utils/currency';
+import { deleteJournal } from '@/utils/deviceVault';
 import { useLocation as useShop } from '@/contexts/LocationContext';
 import {
   AlertDialog,
@@ -143,19 +144,6 @@ const ACCENT: Record<AccentToken, { tint: string; text: string }> = {
   gold: { tint: 'bg-gold-tint', text: 'text-gold-strong' },
   violet: { tint: 'bg-violet-tint', text: 'text-violet-strong' },
 };
-
-/* Profile celebrates anything earned since the last visit by diffing against
-   this snapshot. A reset that did not move it would replay the whole trophy
-   cabinet as "new" the next time /profile opened, so the wipe writes it too. */
-const SNAPSHOT_KEY = 'zl_profile_seen';
-
-function writeSnapshot(next: { xp: number; level: number; unlocked: string[] }) {
-  try {
-    localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(next));
-  } catch {
-    // Storage full or blocked — the worst case is a celebration replaying once.
-  }
-}
 
 /** `createdAt` used to be dropped from the session, which printed "Invalid Date". */
 function formatDate(value: string | undefined, locale: string): string | null {
@@ -269,11 +257,10 @@ export default function SettingsPage() {
     copyTimer.current = window.setTimeout(() => setStatsCopied(false), 2400);
   };
 
-  const handleReset = () => {
-    progress.resetProgress();
-    writeSnapshot({ xp: 0, level: 1, unlocked: [] });
+  const handleDeleteJournal = () => {
+    if (authUser) deleteJournal(authUser.id);
     // The journal is also in memory, and the next tap would write it back.
-    window.setTimeout(() => window.location.reload(), 100);
+    window.location.reload();
   };
 
   const toggleReminder = () => {
@@ -554,12 +541,12 @@ export default function SettingsPage() {
                 className="flex min-h-touch w-full items-center justify-between gap-3 rounded-card border border-danger/30 bg-danger-tint px-4 py-3 text-left"
               >
                 <span className="flex items-center gap-3">
-                  <RotateCcw size={16} className="shrink-0 text-danger" aria-hidden />
+                  <Trash2 size={16} className="shrink-0 text-danger" aria-hidden />
                   <span>
                     <span className="block text-body-small font-semibold text-ink">
-                      {t('profileResetProgress')}
+                      {t('profileDeleteJournal')}
                     </span>
-                    <span className="block text-caption text-ink-2">{t('profileResetDesc')}</span>
+                    <span className="block text-caption text-ink-2">{t('profileDeleteJournalDesc')}</span>
                   </span>
                 </span>
                 <ChevronRight size={16} className="shrink-0 text-ink-3" aria-hidden />
@@ -569,10 +556,10 @@ export default function SettingsPage() {
               <AlertDialogHeader>
                 <AlertDialogTitle className="flex items-center gap-2 text-h4 text-ink">
                   <AlertTriangle size={18} className="text-danger" aria-hidden />
-                  {t('profileResetTitle')}
+                  {t('profileDeleteJournalTitle')}
                 </AlertDialogTitle>
                 <AlertDialogDescription className="text-body-small text-ink-2">
-                  {t('profileResetWarning')}
+                  {t('profileDeleteJournalWarning')}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -580,10 +567,10 @@ export default function SettingsPage() {
                   {t('profileCancel')}
                 </AlertDialogCancel>
                 <AlertDialogAction
-                  onClick={handleReset}
+                  onClick={handleDeleteJournal}
                   className="min-h-touch rounded-full bg-danger px-6 font-semibold text-destructive-foreground"
                 >
-                  {t('profileResetEverything')}
+                  {t('profileDeleteJournalYes')}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

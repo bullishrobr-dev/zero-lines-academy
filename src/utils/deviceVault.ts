@@ -140,8 +140,7 @@ export function collect(keys: readonly string[] = PER_USER_KEYS): Snapshot {
 
 /**
  * Hard delete of the live keys. Only for state that belongs to nobody — written
- * while signed out — and for the seller's own deliberate "Reset everything".
- * Signing out does NOT use this; it uses stashFor().
+ * while signed out. Signing out does NOT use this; it uses stashFor().
  */
 export function clearPerUserState(): void {
   const s = store();
@@ -152,6 +151,27 @@ export function clearPerUserState(): void {
     } catch {
       // non-fatal
     }
+  }
+}
+
+/**
+ * The seller's own "Delete my journal". It is the one thing with no copy
+ * anywhere, so it is the one thing they can really delete. This button used to
+ * promise to wipe everything for good, and the account put it all back.
+ */
+export function deleteJournal(userId: string): void {
+  const s = store();
+  if (!s) return;
+  const journal = ['zl_street_tracker', 'zl_street_xp', 'zl_comeback_done', 'zl_comeback_reps'];
+  const vault = readVault(userId);
+  try {
+    for (const key of journal) {
+      s.removeItem(key);
+      delete vault[key];
+    }
+    if (s.getItem(VAULT_PREFIX + userId)) s.setItem(VAULT_PREFIX + userId, JSON.stringify(vault));
+  } catch {
+    /* blocked storage: there was no journal to delete */
   }
 }
 
