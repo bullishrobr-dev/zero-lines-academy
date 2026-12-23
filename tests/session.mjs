@@ -13,6 +13,9 @@
  *     same seller had earned on another phone
  *   · a sign-in that broke half way let the next person in, with the last one's
  *     progress and journal on their account
+ *   · the first opening after an update moved one seller's journal to another
+ *   · a list that arrived late put one seller's lessons on the next one's account
+ *   · a new phone's zeros replaced the good backup they were meant to come from
  *
  * This drives the PRODUCTION build, with every request to the database answered
  * here, inside the browser. Nothing leaves the machine: anything that is not this
@@ -52,7 +55,7 @@ const person = (id, username, name, role, location, extra = {}) => ({
 
 /** One phone and one pretend server. */
 async function phone(profiles) {
-  const srv = { profiles, up: true, delay: 0, revoked: false, calls: [], outside: [], stats: [], backups: {}, rule: null };
+  const srv = { profiles, up: true, delay: 0, revoked: false, calls: [], outside: [], stats: [], progress: [], backups: {}, rule: null };
   const browser = await chromium.launch({
     ...(process.env.ZL_CHROME ? { executablePath: process.env.ZL_CHROME } : {}),
     /* Belt and braces: with no proxy and no DNS, a request the route below somehow
@@ -70,7 +73,7 @@ async function phone(profiles) {
     const url = new URL(req.url());
     if (url.origin === BASE || url.protocol === 'data:' || url.protocol === 'blob:') return route.continue();
     if (url.origin !== DB) { srv.outside.push(url.origin); return route.abort(); }
-    /** One request going wrong while the rest work: { delay, fail, status }. */
+    /** One request going wrong while the rest work: { delay, fail, status, html }. */
     const rule = req.method() === 'OPTIONS' ? null : srv.rule?.(url, req);
     const delay = rule?.delay ?? srv.delay;
     if (delay) await new Promise((r) => setTimeout(r, delay));
@@ -81,6 +84,7 @@ async function phone(profiles) {
     }).catch(() => {});
     if (req.method() === 'OPTIONS') return say(200);
     srv.calls.push(`${req.method()} ${url.pathname}${url.search}`);
+    if (rule?.html) return say(rule.html, 'Please accept the wifi terms', { 'content-type': 'text/html' });
     if (rule?.status) return say(rule.status, { message: 'having a bad minute' });
     const data = (() => { try { return req.postDataJSON(); } catch { return null; } })();
     const bearer = (() => { try { return JSON.parse(Buffer.from((req.headers().authorization || '').split('.')[1], 'base64url')).sub; } catch { return null; } })();
@@ -121,6 +125,12 @@ async function phone(profiles) {
       if (held && (req.headers().prefer || '').includes('ignore-duplicates')) return say(200, []);
       if (held) Object.assign(held, data); else srv.stats.push({ ...data });
       return say(201, [data]);
+    }
+    if (url.pathname === '/rest/v1/progress') {
+      if (req.method() === 'GET') return say(200, bearer ? srv.progress.filter(mine) : []);
+      if (data.user_id !== bearer) return say(403, { code: '42501', message: 'row-level security' });
+      srv.progress.push(data);
+      return say(201, []);
     }
     if (url.pathname === '/rest/v1/device_backups') {
       if (req.method() === 'GET') return say(200, bearer && srv.backups[bearer] && mine({ user_id: bearer }) ? [{ data: srv.backups[bearer] }] : []);
@@ -170,7 +180,7 @@ async function phone(profiles) {
       await page.waitForTimeout(300);
     }
   };
-  return { srv, page, at, lands, signIn, signOut, reopen, held, online, sell, close: async () => { await browser.close(); return srv.outside; } };
+  return { srv, ctx, page, at, lands, signIn, signOut, reopen, held, online, sell, close: async () => { await browser.close(); return srv.outside; } };
 }
 
 const results = [];
@@ -243,6 +253,12 @@ async function shownTheDoor() {
   p.srv.rule = null;
   await p.page.waitForTimeout(5000);
   check('a server having a bad minute signs nobody out', (await p.at()).startsWith('#/home') && !!(await p.held(SESSION_KEY)), await p.at());
+  await goStale();
+  p.srv.rule = (url) => (url.searchParams.get('grant_type') === 'refresh_token' ? { html: 403 } : null);
+  await p.reopen();
+  await p.page.waitForTimeout(2500);
+  p.srv.rule = null;
+  check('nor does a wifi page that gets in the way', (await p.at()).startsWith('#/home') && !!(await p.held(SESSION_KEY)), await p.at());
   p.srv.revoked = true;
   await goStale();
   await p.reopen();
@@ -308,6 +324,10 @@ async function theOwner() {
   return p.close();
 }
 
+const ANNA = () => person('aaaaaaaa-1111-4111-8111-111111111111', 'anna', 'Anna Alpha', 'employee', 'gibraltar');
+const BRUNO = () => person('bbbbbbbb-1111-4111-8111-111111111111', 'bruno', 'Bruno Beta', 'employee', 'gibraltar');
+const diaryOf = (name) => JSON.stringify([{ id: name, date: '2026-12-01', type: 'stop', outcome: 'walked', note: `private to ${name}`, timestamp: Date.UTC(2026, 11, 1) }]);
+
 const row = (id, xp, extra = {}) => ({ user_id: id, xp, current_streak: 3, best_streak: 9, last_active_date: null, lessons_done: 0, quizzes_passed: 0, ...extra });
 
 async function anotherPhone() {
@@ -338,16 +358,15 @@ async function anotherPhone() {
 }
 
 async function sharedTablet() {
-  const anna = person('aaaaaaaa-1111-4111-8111-111111111111', 'anna', 'Anna Alpha', 'employee', 'gibraltar');
-  const bruno = person('bbbbbbbb-1111-4111-8111-111111111111', 'bruno', 'Bruno Beta', 'employee', 'gibraltar');
+  const anna = ANNA();
+  const bruno = BRUNO();
   const p = await phone([anna, bruno]);
   p.srv.stats.push(row(anna.id, 1500), row(bruno.id, 40));
   const xpIs = (n) => p.page.waitForFunction((x) => localStorage.getItem('zl_xp') === x, String(n), { timeout: 8000 }).then(() => true, () => false);
   await p.signIn('anna');
   await p.lands('#/home');
   await xpIs(1500);
-  const diary = JSON.stringify([{ id: 'hers', date: '2026-12-01', type: 'stop', outcome: 'walked', note: 'private to anna', timestamp: Date.UTC(2026, 11, 1) }]);
-  await p.page.evaluate((d) => localStorage.setItem('zl_street_tracker', d), diary);
+  await p.page.evaluate((d) => localStorage.setItem('zl_street_tracker', d), diaryOf('anna'));
 
   p.srv.up = false;
   await p.reopen();
@@ -421,8 +440,106 @@ async function theLink() {
   return p.close();
 }
 
+/** What build 64 could leave on a tablet: Bruno let in by half a sign-in, Anna's name still on the label. */
+async function firstOpeningAfterAnUpdate() {
+  const anna = ANNA();
+  const bruno = BRUNO();
+  const p = await phone([anna, bruno]);
+  p.srv.stats.push(row(anna.id, 1500), row(bruno.id, 40));
+  await p.signIn('bruno');
+  await p.lands('#/home');
+  await p.page.waitForTimeout(1500);
+  await p.page.goto('about:blank');
+  await p.page.goto(BASE + '/asset-manifest.json');
+  await p.page.evaluate(([label, d]) => {
+    localStorage.removeItem('zl_session_user');
+    localStorage.setItem('zl_last_user_id', label);
+    localStorage.setItem('zl_street_tracker', d);
+  }, [anna.id, diaryOf('bruno')]);
+
+  await p.reopen();
+  await p.lands('#/home');
+  await p.page.waitForTimeout(1500);
+  check('the first opening after an update keeps their journal', ((await p.held('zl_street_tracker')) || '').includes('private to bruno') && (await p.held('zl_xp')) === '40', `xp ${await p.held('zl_xp')}`);
+  await p.signOut();
+  await p.signIn('anna', { stay: true });
+  await p.lands('#/home');
+  await p.page.waitForTimeout(1500);
+  const hers = (await p.held('zl_street_tracker')) || '';
+  check('and does not hand it to whoever had the tablet before', !hers.includes('private to bruno') && (await p.held('zl_xp')) === '1500', `xp ${await p.held('zl_xp')}`);
+  await p.signOut();
+  await p.signIn('bruno', { stay: true });
+  await p.lands('#/home');
+  await p.page.waitForTimeout(800);
+  check('who still finds it there the next day', ((await p.held('zl_street_tracker')) || '').includes('private to bruno'));
+  return p.close();
+}
+
+async function lateAnswers() {
+  const anna = ANNA();
+  const bruno = BRUNO();
+  const p = await phone([anna, bruno]);
+  p.srv.stats.push(row(anna.id, 1500), row(bruno.id, 40));
+  for (const id of ['stop-1', 'stop-2']) p.srv.progress.push({ user_id: anna.id, lesson_id: id });
+  await p.signIn('anna');
+  await p.lands('#/home');
+  await p.page.waitForTimeout(1200);
+  p.srv.rule = (url, req) => (req.method() === 'GET' && url.pathname === '/rest/v1/progress' && url.search.includes(anna.id) ? { delay: 5000 } : null);
+  await p.reopen();
+  await p.page.waitForTimeout(1200);
+  await p.signOut();
+  await p.signIn('bruno', { stay: true });
+  await p.lands('#/home');
+  await p.page.waitForTimeout(5500);
+  p.srv.rule = null;
+  await p.reopen();
+  await p.page.waitForTimeout(2500);
+  const his = p.srv.progress.filter((x) => x.user_id === bruno.id);
+  check('a late lesson list does not land on the next seller', !his.length && !((await p.held('zl_lesson_progress')) || '').includes('stop-1'), `${his.length} on the server`);
+
+  // The same phone, open twice.
+  await p.page.evaluate((d) => localStorage.setItem('zl_street_tracker', d), diaryOf('bruno'));
+  const old = await p.ctx.newPage();
+  await old.goto(BASE + '/#/street-tracker');
+  await old.waitForTimeout(1500);
+  await p.signOut();
+  await p.signIn('anna', { stay: true });
+  await p.lands('#/home');
+  await old.waitForTimeout(800);
+  await old.getByRole('button').filter({ hasText: /^Stop/i }).first().click({ timeout: 2000 }).catch(() => {});
+  await old.waitForTimeout(500);
+  const hers = (await p.held('zl_street_tracker')) || '';
+  check('an old tab does not write one journal into another', !hers.includes('private to bruno') && !(await old.evaluate(() => document.body.innerText)).includes('Bruno'));
+  return p.close();
+}
+
+async function aNewPhone() {
+  const me = SELLER();
+  const p = await phone([me]);
+  const today = new Date().toLocaleDateString('en-CA');
+  const streak = JSON.stringify({ currentStreak: 41, lastCountedDate: today });
+  const cards = JSON.stringify({ progress: {}, reviewLog: [], totalReviews: 812, lastStudyDate: today, currentStreak: 19 });
+  p.srv.stats.push(row(me.id, 2000));
+  p.srv.backups[me.id] = { zl_daily_streak: streak, zl_flashcard_state: cards };
+  const backup = () => p.srv.backups[me.id];
+  p.srv.rule = (url, req) => (req.method() === 'GET' && url.pathname === '/rest/v1/device_backups' ? { delay: 4600 } : null);
+  await p.signIn('testseller');
+  await p.lands('#/home', 9000);
+  p.srv.rule = null;
+  await p.page.waitForTimeout(6500); // the first backup goes up after five seconds
+  check('a new phone does not empty the backup', backup().zl_daily_streak === streak && backup().zl_flashcard_state === cards, backup().zl_daily_streak);
+  await p.reopen();
+  await p.page.waitForTimeout(1500);
+  const mine = async () => `${JSON.parse((await p.held('zl_daily_streak')) || '{}').currentStreak} days, ${JSON.parse((await p.held('zl_flashcard_state')) || '{}').totalReviews} cards`;
+  check('and has it all the next time it opens', (await mine()) === '41 days, 812 cards', await mine());
+  return p.close();
+}
+
 const ONLY = process.env.ZL_ONLY;
-const blocks = { newSeller, reopening, shownTheDoor, signingOut, theOwner, anotherPhone, sharedTablet, theLink };
+const blocks = {
+  newSeller, reopening, shownTheDoor, signingOut, theOwner, anotherPhone, sharedTablet, theLink,
+  firstOpeningAfterAnUpdate, lateAnswers, aNewPhone,
+};
 const outside = (await Promise.all(Object.entries(blocks).filter(([k]) => !ONLY || ONLY === k).map(([k, f]) => f().catch((e) => { check(k, false, e.message.split('\n').slice(0, 4).join(' | ')); return []; })))).flat();
 check('nothing was sent anywhere real', !outside.length, [...new Set(outside)].join(', '));
 server.close();

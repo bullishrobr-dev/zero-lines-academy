@@ -272,6 +272,8 @@ export default function SettingsPage() {
   const handleReset = () => {
     progress.resetProgress();
     writeSnapshot({ xp: 0, level: 1, unlocked: [] });
+    // The journal is also in memory, and the next tap would write it back.
+    window.setTimeout(() => window.location.reload(), 100);
   };
 
   const toggleReminder = () => {

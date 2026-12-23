@@ -31,6 +31,8 @@
 // account, or a missing key would lose anything.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { fuller } from './fuller';
+
 /**
  * Learner state that belongs to whoever is signed in. Every `zl_*` key any hook
  * writes on the signed-in person's behalf must appear here.
@@ -165,7 +167,8 @@ export function stashFor(userId: string): boolean {
   if (!s) return false;
   const live = collect();
   if (Object.keys(live).length === 0) return true;
-  const merged = { ...readVault(userId), ...live };
+  const merged = readVault(userId);
+  for (const [k, v] of Object.entries(live)) merged[k] = k in merged ? fuller(k, v, merged[k]) : v;
   try {
     s.setItem(VAULT_PREFIX + userId, JSON.stringify(merged));
   } catch {
@@ -176,47 +179,87 @@ export function stashFor(userId: string): boolean {
 }
 
 /**
- * Fill any key this phone is missing from `snapshot`. Never overwrites a value
- * the phone already holds — the phone's own copy is the most recent one.
- * Returns how many keys were restored.
+ * Bring `snapshot` into the live keys. Whatever is missing is filled in, and
+ * where the phone already holds something the fuller of the two is kept, so an
+ * empty default never hides real progress. False when the phone had no room for
+ * all of it.
  */
-export function fillMissing(snapshot: Snapshot, keys: readonly string[] = PER_USER_KEYS): number {
+export function mergeIn(snapshot: Snapshot, keys: readonly string[] = PER_USER_KEYS): boolean {
   const s = store();
-  if (!s) return 0;
-  let n = 0;
+  if (!s) return false;
+  let all = true;
   for (const k of keys) {
-    const v = snapshot[k];
-    if (typeof v !== 'string') continue;
+    const theirs = snapshot[k];
+    if (typeof theirs !== 'string') continue;
     try {
-      if (s.getItem(k) === null) {
-        s.setItem(k, v);
-        n++;
-      }
+      const live = s.getItem(k);
+      const keep = live === null ? theirs : fuller(k, live, theirs);
+      if (keep !== live) s.setItem(k, keep);
     } catch {
-      /* quota — what did restore stays restored */
+      all = false; /* quota: what did fit stays */
     }
   }
-  return n;
+  return all;
+}
+
+/**
+ * Leave something for `userId` to find the next time the app opens. For a backup
+ * that arrives while they are already using it: the screens hold their own copy
+ * and would write straight over it.
+ */
+export function leaveInVault(userId: string, snapshot: Snapshot): void {
+  if (Object.keys(snapshot).length === 0) return;
+  const vault = readVault(userId);
+  for (const [k, v] of Object.entries(snapshot)) vault[k] = k in vault ? fuller(k, v, vault[k]) : v;
+  try {
+    store()?.setItem(VAULT_PREFIX + userId, JSON.stringify(vault));
+  } catch {
+    /* no room: it is still in the backup */
+  }
 }
 
 /** Put `userId`'s vault back into the live keys, then drop the vault copy. */
-export function restoreFor(userId: string): number {
-  const s = store();
-  if (!s) return 0;
+export function restoreFor(userId: string): void {
   const vault = readVault(userId);
-  if (Object.keys(vault).length === 0) return 0;
-  const n = fillMissing(vault);
-  // Only drop the vault once every key it held is live again. A partial
-  // restore (quota) keeps the vault so nothing is ever lost in between.
-  const allBack = Object.keys(vault).every((k) => s.getItem(k) !== null);
-  if (allBack) {
-    try {
-      s.removeItem(VAULT_PREFIX + userId);
-    } catch {
-      /* harmless — it is restored, the copy just lingers */
-    }
+  if (Object.keys(vault).length === 0) return;
+  // Only drop the vault once all of it is live again. A partial restore (quota)
+  // keeps it, so nothing is ever lost in between.
+  if (!mergeIn(vault)) return;
+  try {
+    store()?.removeItem(VAULT_PREFIX + userId);
+  } catch {
+    /* harmless — it is restored, the copy just lingers */
   }
-  return n;
+}
+
+/** Whose the live keys are. '' = nobody's, signed out cleanly. */
+export function deviceOwner(): string | null {
+  try {
+    return store()?.getItem(LS_LAST_USER) ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function setOwner(userId: string): void {
+  try {
+    store()?.setItem(LS_LAST_USER, userId);
+  } catch {
+    /* non-fatal */
+  }
+}
+
+/**
+ * For somebody the phone had already let in, before anything is on the screen.
+ *
+ * What is live is THEIRS, whatever the label says. Up to build 64 a sign-in that
+ * broke half way let people in without changing the label, so a phone can hold
+ * weeks of Bruno's work under Anna's name. Treating that as a new sign-in handed
+ * his journal to her. Nothing is moved or cleared here, only added to.
+ */
+export function keepDeviceFor(userId: string): void {
+  restoreFor(userId);
+  setOwner(userId);
 }
 
 /**
@@ -224,15 +267,7 @@ export function restoreFor(userId: string): number {
  * without deleting anybody's progress.
  */
 export function claimDeviceFor(userId: string): void {
-  const s = store();
-  if (!s) return;
-  let last: string | null;
-  try {
-    last = s.getItem(LS_LAST_USER);
-  } catch {
-    return;
-  }
-
+  const last = deviceOwner();
   if (last === userId || last === null) {
     // Same person — or a phone from before the owner was recorded, whose
     // progress is almost certainly this person's own (shared shop tablets came
@@ -247,20 +282,15 @@ export function claimDeviceFor(userId: string): void {
     if (!stashFor(last)) return;
   }
 
-  restoreFor(userId);
-  try {
-    s.setItem(LS_LAST_USER, userId);
-  } catch {
-    /* non-fatal */
-  }
+  keepDeviceFor(userId);
 }
 
-/** Called on sign-out. Puts the progress away under its owner. */
+/**
+ * Called on sign-out. Puts the progress away under its owner, and only under its
+ * owner: an old tab still showing the last seller must not take the next one's.
+ */
 export function releaseDeviceFrom(userId: string): void {
-  if (!stashFor(userId)) return;
-  try {
-    store()?.setItem(LS_LAST_USER, '');
-  } catch {
-    /* non-fatal */
-  }
+  const last = deviceOwner();
+  if (last && last !== userId) return;
+  if (stashFor(userId)) setOwner('');
 }

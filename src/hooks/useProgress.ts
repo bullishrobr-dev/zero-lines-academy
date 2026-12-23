@@ -51,6 +51,7 @@ import { useAuthContext, clearPerUserState } from '@/contexts/AuthContext';
 import { isDatabaseConfigured } from '@/backend/mockBackend';
 import * as db from '@/backend/db';
 import { isStillRunning } from '../utils/streak';
+import { deviceOwner } from '../utils/deviceVault';
 
 // ── localStorage keys ──
 const LS_LESSON_PROGRESS = 'zl_lesson_progress';
@@ -500,6 +501,9 @@ function useProgressState(): UseProgressReturn {
     if (!syncing) return;
     const server = await db.pullRecords(userId).catch(() => null);
     if (!server) return; // offline — the next screen retries via the mount pull
+    // They signed out while it was on its way, and this list is not for whoever
+    // has the phone now. It once put one seller's lessons on the next one's account.
+    if (deviceOwner() !== userId) return;
 
     const device: DeviceRecords = {
       lessonProgress: loadJSON<Record<string, boolean>>(LS_LESSON_PROGRESS, {}),

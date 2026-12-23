@@ -36,11 +36,14 @@ class FakeStorage {
 globalThis.localStorage = new FakeStorage();
 const phone = () => globalThis.localStorage;
 
-const out = await esbuild.build({
-  entryPoints: [join(SRC, 'utils/deviceVault.ts')],
-  bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent',
-});
-const V = await import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+async function bundled(file) {
+  const out = await esbuild.build({
+    entryPoints: [join(SRC, file)],
+    bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent',
+  });
+  return import('data:text/javascript;base64,' + Buffer.from(out.outputFiles[0].text).toString('base64'));
+}
+const V = await bundled('utils/deviceVault.ts');
 
 let fail = 0;
 const bad = (m) => { console.log('  ' + m); fail++; };
@@ -111,9 +114,9 @@ expectLive(ana, 'first sign-in on a phone with no recorded owner');
 // 5. Restoring never overwrites what the phone already holds.
 fresh();
 phone().setItem('zl_xp', '2000');
-V.fillMissing({ zl_xp: '10', zl_daily_streak: '{"current":4}' });
-if (phone().getItem('zl_xp') !== '2000') bad('fillMissing overwrote a value the phone already held');
-if (phone().getItem('zl_daily_streak') !== '{"current":4}') bad('fillMissing did not fill a missing key');
+V.mergeIn({ zl_xp: '10', zl_daily_streak: '{"currentStreak":4}' });
+if (phone().getItem('zl_xp') !== '2000') bad('mergeIn overwrote a bigger value the phone already held');
+if (phone().getItem('zl_daily_streak') !== '{"currentStreak":4}') bad('mergeIn did not fill a missing key');
 
 // 6. A full phone keeps the progress live rather than delete it.
 fresh();
@@ -121,6 +124,47 @@ V.claimDeviceFor('ana'); write(ana);
 phone().quota = [...phone().m.entries()].reduce((n, [a, b]) => n + a.length + b.length, 0) + 10;
 V.releaseDeviceFrom('ana');
 expectLive(ana, 'sign-out on a full phone');
+
+// 6b. The label on the phone names somebody else, because an old version let this
+//     seller in without changing it. What is live is still theirs. Moving it
+//     handed one seller's journal to another the first time they updated.
+for (const label of ['ana', '', null]) {
+  fresh();
+  if (label !== null) phone().setItem('zl_last_user_id', label);
+  write(ben);
+  V.keepDeviceFor('ben');
+  expectLive(ben, `ben already in, phone labelled ${JSON.stringify(label)}`);
+  V.releaseDeviceFrom('ben');
+  V.claimDeviceFor('ana');
+  expectNoneOf(ben, `ana signs in after ben, phone was labelled ${JSON.stringify(label)}`);
+}
+
+// 6c. An old tab signing out must not put the next seller's work under its own name.
+fresh();
+V.claimDeviceFor('ben'); write(ben);
+V.releaseDeviceFrom('ana');
+expectLive(ben, 'an old tab signs ana out while ben is in');
+
+// 6d. Two copies of one key. The emptier one never wins, whichever way it goes.
+const F = await bundled('utils/fuller.ts');
+const J = JSON.stringify;
+const day = (date, mood) => ({ date, checkIn: mood ? { mood } : null, doseCompletedId: null, reflection: null, xpEarned: 0 });
+for (const [key, a, b, want] of [
+  ['zl_daily_streak', { currentStreak: 0, lastCountedDate: null }, { currentStreak: 41, lastCountedDate: '2027-01-04' }, 'b'],
+  ['zl_daily_streak', { currentStreak: 1, lastCountedDate: '2027-02-01' }, { currentStreak: 41, lastCountedDate: '2027-01-04' }, 'a'],
+  ['zl_flashcard_state', { totalReviews: 1 }, { totalReviews: 812 }, 'b'],
+  ['zl_street_tracker', [], [{ id: '1' }], 'b'],
+  ['zl_street_tracker', [{ id: '2', timestamp: 2 }], [{ id: '1', timestamp: 1 }], [{ id: '1', timestamp: 1 }, { id: '2', timestamp: 2 }]],
+  ['zl_quiz_scores', { q1: 60, q2: 90 }, { q1: 80 }, { q1: 80, q2: 90 }],
+  ['zl_daily_customer', { '2027-01-05': 1 }, { '2027-01-04': 1 }, { '2027-01-04': 1, '2027-01-05': 1 }],
+  ['zl_daily_flow', { today: day('2027-01-05', 0), history: [] }, { today: day('2027-01-04', 3), history: [day('2027-01-03', 2)] },
+    { today: day('2027-01-05', 0), history: [day('2027-01-04', 3), day('2027-01-03', 2)] }],
+]) {
+  const got = F.fuller(key, J(a), J(b));
+  const wanted = want === 'a' ? J(a) : want === 'b' ? J(b) : J(want);
+  if (got !== wanted) bad(`two copies of ${key}: kept ${got}, wanted ${wanted}`);
+  if (F.fuller(key, got, J(b)) !== got) bad(`two copies of ${key}: putting them together twice changes it again`);
+}
 
 // 7. The backup leaves the journal on the phone — it belongs to the seller.
 for (const k of ['zl_street_tracker', 'zl_street_xp', 'zl_comeback_done', 'zl_comeback_reps']) {
@@ -131,11 +175,7 @@ for (const k of ['zl_flashcard_state', 'zl_daily_flow', 'zl_daily_streak', 'zl_x
 }
 
 // 8. Days off do not end a streak. Everybody here works a rota.
-const st = await esbuild.build({
-  entryPoints: [join(SRC, 'utils/streak.ts')],
-  bundle: true, format: 'esm', platform: 'node', write: false, logLevel: 'silent',
-});
-const { isStillRunning } = await import('data:text/javascript;base64,' + Buffer.from(st.outputFiles[0].text).toString('base64'));
+const { isStillRunning } = await bundled('utils/streak.ts');
 for (const [last, today, want, why] of [
   ['2027-01-04', '2027-01-04', true, 'the same day'],
   ['2027-01-04', '2027-01-05', true, 'the next day'],

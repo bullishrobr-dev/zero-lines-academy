@@ -21,7 +21,15 @@ import {
 import * as backend from '../backend/mockBackend';
 import * as db from '../backend/db';
 import type { User } from '../backend/types';
-import { BACKUP_KEYS, claimDeviceFor, clearPerUserState, collect, releaseDeviceFrom } from '../utils/deviceVault';
+import {
+  BACKUP_KEYS,
+  claimDeviceFor,
+  clearPerUserState,
+  collect,
+  deviceOwner,
+  keepDeviceFor,
+  releaseDeviceFrom,
+} from '../utils/deviceVault';
 import { backUpNow, restoreFromCloud } from '../hooks/useCloudBackup';
 
 /** The roster no longer stores passwords on the user object at all. */
@@ -56,6 +64,14 @@ const AuthContext = createContext<AuthContextType | null>(null);
  */
 export { clearPerUserState };
 
+/** Who the phone remembers, with their progress in place before a screen reads it. */
+function openAs(): SafeUser | null {
+  const known = backend.getCurrentUser();
+  const id = known?.id ?? (backend.isDatabaseConfigured ? db.lastOneIn() : null);
+  if (id) keepDeviceFor(id);
+  return known;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   /*
    * Seeded during the first render, from the phone. Loading it in an effect
@@ -63,7 +79,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
    * bounce a signed-in seller to /auth. With the database, this is who the phone
    * remembers, and the server is asked straight afterwards.
    */
-  const [user, setUser] = useState<SafeUser | null>(() => backend.getCurrentUser());
+  const [user, setUser] = useState<SafeUser | null>(openAs);
   /* Only somebody the phone does not know has to wait for the server. */
   const [isLoading, setIsLoading] = useState(backend.isDatabaseConfigured && !user);
   /** Bumped on every sign-in and sign-out, so a slow answer cannot undo a newer one. */
@@ -78,12 +94,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const found = await db.checkSession();
     if (authGeneration.current !== generation || found.state === 'unknown') return 'unknown';
     const now = found.state === 'in' ? found.user : null;
-    /* The figures on this phone have to belong to whoever is on the screen, and
-       this is a way in like any other. When the server has ended the session they
-       are put away, so the next person on a shared tablet starts clean. */
-    const was = db.rememberedUser();
-    if (now) claimDeviceFor(now.id);
-    else if (was) releaseDeviceFrom(was.id);
+    /* When the server has ended the session their progress is put away, so the
+       next person on a shared tablet starts clean. Somebody who is let in already
+       has theirs: openAs() saw to it, and moving it now would be behind the back
+       of the screens that are holding it. */
+    if (!now) {
+      const had = db.lastOneIn() ?? deviceOwner();
+      if (had) releaseDeviceFrom(had);
+    } else if (!db.rememberedUser()) {
+      // The app was closed half way through signing in, so nobody has asked for
+      // their backup yet.
+      await restoreFromCloud(now.id);
+      if (authGeneration.current !== generation) return 'unknown';
+    }
     db.rememberUser(now);
     // Same person, nothing changed: keep the object, so nothing re-renders.
     setUser((was) => (JSON.stringify(was) === JSON.stringify(now) ? was : now));
@@ -126,6 +149,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [recheck]);
 
   /*
+   * The app open twice on one phone. The other one signs out and the next seller
+   * signs in, and this one still has the last seller on the screen and their
+   * journal in memory, which one tap would write into the next seller's.
+   */
+  useEffect(() => {
+    if (!backend.isDatabaseConfigured) return;
+    const follow = (e: Event) => {
+      const told = e instanceof StorageEvent && e.key === db.LS_SESSION_USER;
+      if (!told && (e instanceof StorageEvent || document.visibilityState !== 'visible' || signingIn.current)) return;
+      const now = db.rememberedUser();
+      // On a full phone nobody is written down, and that is not a sign-out.
+      if (!now && !told && deviceOwner() !== '') return;
+      setUser((was) => {
+        if ((was?.id ?? null) === (now?.id ?? null)) return was;
+        authGeneration.current++;
+        return now;
+      });
+    };
+    window.addEventListener('storage', follow);
+    document.addEventListener('visibilitychange', follow);
+    return () => {
+      window.removeEventListener('storage', follow);
+      document.removeEventListener('visibilitychange', follow);
+    };
+  }, []);
+
+  /*
    * `isLoading` means "we are still working out who is signed in", and every
    * route guard blocks on it. Signing in used to raise it too — which unmounted
    * the sign-in screen mid-request and remounted it empty, destroying the error
@@ -138,9 +188,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = useCallback(async (username: string, password: string) => {
     authGeneration.current++;
     signingIn.current = true;
+    let accepted = '';
     try {
-      const result = await backend.login(username, password);
-      if (!result.success || !result.user) return { success: false, error: result.error };
+      const result = await backend.login(username, password, (id) => {
+        accepted = id;
+        claimDeviceFor(id);
+      });
+      if (!result.success || !result.user) {
+        if (accepted) releaseDeviceFrom(accepted);
+        return { success: false, error: result.error };
+      }
       // Bring back whatever this person had on this phone, then fill anything
       // still missing (new phone, reinstall) from their backup — before the
       // screens read storage, so they open on the restored figures.

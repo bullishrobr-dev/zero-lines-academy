@@ -470,6 +470,16 @@ the `device_backups` table so a new phone or a reinstall gets them back.
 
 - A new `zl_*` key that holds anything a seller earned goes in `PER_USER_KEYS`.
 - Renaming a key means reading the old name too. Never ship a delete.
+- **Two copies of one key: the fuller one wins**, never "the phone's one". That is
+  `src/utils/fuller.ts`, and the vault, the restore and the backup all go through
+  it. A new phone writes a streak of 0 the moment it opens, and that 0 used to
+  replace a streak of 41 in the backup. A new key in `BACKUP_KEYS` needs a line there.
+- **Opening the app never moves anybody's progress.** `keepDeviceFor()` only adds.
+  Moving (`claimDeviceFor`, `releaseDeviceFrom`) belongs to signing in and out.
+  Build 64 could leave one seller's work under another's name, and the first
+  version of this code handed a journal to the wrong person because of it.
+- Anything that comes back from the server late checks `deviceOwner()` before it
+  is written. The phone may have changed hands while it was on its way.
 - `check-progress-survives.mjs` fails the build on an unregistered key, a direct
   delete of a progress key, `localStorage.clear()`, or a sign-out that wipes.
 

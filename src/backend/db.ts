@@ -28,11 +28,16 @@ function toUser(p: ProfileRow, managerUsername?: string): User {
 
 // ── Auth ────────────────────────────────────────────────────────────────────
 
-export async function login(username: string, password: string) {
+/**
+ * `onAccepted` runs the moment the password is right, with whose it is. Their
+ * session is on the phone from then on, so the progress has to be theirs too, not
+ * once the rest of the sign-in has arrived.
+ */
+export async function login(username: string, password: string, onAccepted?: (userId: string) => void) {
   const sb = getSupabase();
   if (!sb) return { success: false as const, error: 'Database not configured' };
 
-  const { error } = await sb.auth.signInWithPassword({
+  const { data: accepted, error } = await sb.auth.signInWithPassword({
     email: usernameToEmail(username),
     password,
   });
@@ -58,6 +63,7 @@ export async function login(username: string, password: string) {
     return { success: false as const, error: error.message };
   }
 
+  if (accepted.user) onAccepted?.(accepted.user.id);
   const found = await checkSession();
   if (found.state === 'in') return { success: true as const, user: found.user };
 
@@ -76,7 +82,7 @@ export async function login(username: string, password: string) {
 /* Who is signed in on this phone, so the app can open before the server answers
    and stay open when it cannot. A copy for the screen, not a permission: what a
    person may read or change is decided by the database, every time. */
-const LS_SESSION_USER = 'zl_session_user';
+export const LS_SESSION_USER = 'zl_session_user';
 
 export function rememberedUser(): User | null {
   try {
@@ -100,6 +106,21 @@ export function rememberUser(user: User | null): void {
 
 /** Where supabase-js keeps the session. Its own default name, spelled out. */
 const SESSION_KEY = SUPABASE_URL ? `sb-${new URL(SUPABASE_URL).hostname.split('.')[0]}-auth-token` : '';
+
+/**
+ * Whoever this phone last let in, before the server has been asked. Versions up
+ * to build 64 did not write the person down, so it falls back on the session.
+ */
+export function lastOneIn(): string | null {
+  const known = rememberedUser();
+  if (known) return known.id;
+  try {
+    const held = JSON.parse(localStorage.getItem(SESSION_KEY) || 'null') as { user?: { id?: string } } | null;
+    return held?.user?.id ?? null;
+  } catch {
+    return null;
+  }
+}
 
 /**
  * Ends the session on THIS phone, now, signal or no signal.

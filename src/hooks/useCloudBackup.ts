@@ -13,7 +13,8 @@
 //   · Read before you write. Nothing is pushed until the server's copy has been
 //     read, and the push is that copy plus whatever this phone holds — a key
 //     this phone does not have is kept, never dropped. A backup only grows.
-//   · Restore fills gaps; it never overwrites what the phone already holds.
+//   · Where both hold a key, the fuller copy wins (utils/fuller.ts), in both
+//     directions. A new phone's zeros must not replace a year of flashcards.
 //   · Every failure is swallowed. The backup is a safety net, and a safety net
 //     that breaks a screen when the signal drops is worse than none.
 // ─────────────────────────────────────────────────────────────────────────────
@@ -22,7 +23,8 @@ import { useEffect } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isDatabaseConfigured } from '@/backend/mockBackend';
 import * as db from '@/backend/db';
-import { BACKUP_KEYS, collect, fillMissing, type Snapshot } from '@/utils/deviceVault';
+import { BACKUP_KEYS, collect, leaveInVault, mergeIn, type Snapshot } from '@/utils/deviceVault';
+import { fuller } from '@/utils/fuller';
 
 /** How often a signed-in phone checks whether there is anything new to back up. */
 const BACKUP_EVERY_MS = 2 * 60 * 1000;
@@ -34,8 +36,12 @@ function withTimeout<T>(p: Promise<T>, ms: number): Promise<T | null> {
 }
 
 /**
- * Merge this phone's keys over the server's copy and write it, if anything
+ * Merge this phone's keys into the server's copy and write it, if anything
  * changed. Resolves true when the server now holds this phone's state.
+ *
+ * It works the other way too. A sign-in on bad signal does not wait for the
+ * backup, so this may be the first time the phone hears of it: whatever the
+ * server has more of is left for the next time the app opens.
  */
 export async function backUpNow(
   userId: string,
@@ -46,7 +52,14 @@ export async function backUpNow(
   try {
     const server = await db.pullDeviceBackup(userId, as);
     if (server === null) return false; // could not read it, so do not overwrite it
-    const merged: Snapshot = { ...server, ...local };
+    const merged: Snapshot = { ...server };
+    const missing: Snapshot = {};
+    for (const k of BACKUP_KEYS) {
+      if (k in server && k in local) merged[k] = fuller(k, local[k], server[k]);
+      else if (k in local) merged[k] = local[k];
+      if (k in merged && merged[k] !== local[k]) missing[k] = merged[k];
+    }
+    leaveInVault(userId, missing);
     if (JSON.stringify(merged) === JSON.stringify(server)) return true;
     await db.pushDeviceBackup(userId, merged, as);
     return true;
@@ -55,15 +68,14 @@ export async function backUpNow(
   }
 }
 
-/** On sign-in: fill whatever this phone is missing from the server's copy. */
-export async function restoreFromCloud(userId: string): Promise<number> {
-  if (!isDatabaseConfigured || !userId) return 0;
+/** On sign-in: bring in whatever the server's copy has more of than this phone. */
+export async function restoreFromCloud(userId: string): Promise<void> {
+  if (!isDatabaseConfigured || !userId) return;
   try {
     const server = await withTimeout(db.pullDeviceBackup(userId), RESTORE_TIMEOUT_MS);
-    if (!server) return 0;
-    return fillMissing(server, BACKUP_KEYS);
+    if (server) mergeIn(server, BACKUP_KEYS);
   } catch {
-    return 0;
+    /* backUpNow asks again in a few seconds */
   }
 }
 

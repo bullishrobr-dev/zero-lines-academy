@@ -106,8 +106,12 @@ export interface LoginResult {
  * Deliberately gives one message for both "no such username" and "wrong
  * password" — telling someone which half they got right is free help.
  */
-export async function login(username: string, password: string): Promise<LoginResult> {
-  if (isDatabaseConfigured) return db.login(username, password);
+export async function login(
+  username: string,
+  password: string,
+  onAccepted?: (userId: string) => void
+): Promise<LoginResult> {
+  if (isDatabaseConfigured) return db.login(username, password, onAccepted);
 
   const account = findAccount(username);
 

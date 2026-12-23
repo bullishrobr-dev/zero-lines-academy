@@ -65,13 +65,16 @@ let client: SupabaseClient | null = null;
  *
  * When a session is due for renewal and the server answers 429 or 500, the
  * library takes it as a refusal and throws the session away, and the seller is
- * at the password screen because the server had a bad minute. It does know that
- * a 503 means try again, so that is what it is told.
+ * at the password screen because the server had a bad minute. The same goes for a
+ * page of HTML from something in between, like a hotel's wifi. It does know that a
+ * 503 means try again, so that is what it is told.
  */
 const patientFetch: typeof fetch = async (input, init) => {
   const res = await fetch(input, init);
   const renewing = typeof input === 'string' && input.includes('grant_type=refresh_token');
-  return renewing && (res.status === 429 || res.status === 500) ? new Response(null, { status: 503 }) : res;
+  if (!renewing || res.ok) return res;
+  const isAnswer = res.headers.get('content-type')?.includes('json') && res.status !== 429 && res.status !== 500;
+  return isAnswer ? res : new Response(null, { status: 503 });
 };
 
 /** The live client, or null when the database has not been configured yet. */
