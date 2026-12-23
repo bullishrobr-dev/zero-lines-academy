@@ -26,14 +26,15 @@ const loading = new Map<string, Promise<DailyBeats>>();
 /**
  * The five moments of one customer. The same promise every time for the same id,
  * because React's `use()` needs that. A failed download is forgotten, so trying
- * again really does try again.
+ * again really does try again, but not until React has read the failure: forgotten
+ * at once, every render started another download, over a thousand in five seconds.
  */
 export function beatsFor(id: string): Promise<DailyBeats> {
   const held = loading.get(id);
   if (held) return held;
   const batch = BATCHES[Math.floor(DAILY_ROSTER.findIndex((c) => c.id === id) / PER_BATCH)];
   const beats = batch().then((b) => b[id]);
-  beats.catch(() => loading.delete(id));
+  beats.catch(() => setTimeout(() => loading.delete(id), 1000));
   loading.set(id, beats);
   return beats;
 }

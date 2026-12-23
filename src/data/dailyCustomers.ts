@@ -60,8 +60,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Has dicho tú lo de la prisa antes de que lo use ella, y le has hecho una pregunta de verdad.',
         },
         {
-          text: '"Five o\'clock? That\'s ages away! You\'ve got loads of time, come in, sit down, relax!"',
-          textEs: '"¿A las cinco? ¡Pero si queda muchísimo! Te sobra tiempo, pasa, siéntate, ¡relájate!"',
+          text: '"Five o\'clock? That\'s ages away! You\'ve got loads of time, come in, sit down, relax."',
+          textEs: '"¿A las cinco? ¡Pero si queda muchísimo! Te sobra tiempo, pasa, siéntate, relájate."',
           score: 50,
           reply: '"Well… five minutes." Dave checks his watch.',
           replyEs: '"Bueno… cinco minutos." Dave mira el reloj.',
@@ -69,8 +69,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Le has discutido el reloj. Ha entrado, pero ahora va contando los minutos.',
         },
         {
-          text: '"Ah, no problem! Enjoy the rest of your day!"',
-          textEs: '"¡Ah, sin problema! ¡Que disfrutéis del día!"',
+          text: '"Ah, no problem. Enjoy the rest of your day."',
+          textEs: '"Ah, sin problema. Que disfrutéis del día."',
           score: 0,
           reply: 'She does enjoy it. In somebody else\'s shop.',
           replyEs: 'Y lo disfruta. En la tienda de otro.',
@@ -92,8 +92,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           score: 100,
           reply: '"Dave. DAVE. Come and look at this."',
           replyEs: '"Dave. DAVE. Ven a ver esto."',
-          feedback: 'The untouched eye is your best argument. Leave it there doing its job.',
-          feedbackEs: 'El ojo sin tocar es tu mejor argumento. Déjalo ahí haciendo su trabajo.',
+          feedback: 'No price yet, so that eye stays as it is. It is your best argument, and later it buys you time.',
+          feedbackEs: 'Aún no hay precio, así que ese ojo no se toca. Es tu mejor argumento, y luego te da tiempo.',
         },
         {
           text: '"Of course, darling! I was going to do it anyway, just close your eyes and relax." (You do it)',
@@ -157,13 +157,13 @@ export const BATCH_1: Record<string, DailyBeats> = {
       sceneEs: 'Le gusta. Ha dicho que lo usaría. No habla nadie.',
       moves: [
         {
-          text: '"I guess you\'re paying by card? Visa or Mastercard?" (Then you shut up)',
-          textEs: '"Supongo que con tarjeta, ¿no? ¿Visa o Mastercard?" (Y te callas)',
+          text: '"I guess you\'re paying by card? Visa or Mastercard?" (The machine is already in your hand)',
+          textEs: '"Supongo que con tarjeta, ¿no? ¿Visa o Mastercard?" (Con el datáfono ya en la mano)',
           score: 100,
           reply: '"Visa. Dave, get your card out."',
           replyEs: '"Visa. Dave, saca la tarjeta."',
-          feedback: 'Ask which card, never whether. Then let the silence work.',
-          feedbackEs: 'Pregunta con qué tarjeta, nunca si la quiere. Y deja que trabaje el silencio.',
+          feedback: 'Ask which card, never whether, and have the machine out while you ask.',
+          feedbackEs: 'Pregunta con qué tarjeta, nunca si la quiere, y con el datáfono ya fuera.',
         },
         {
           text: '"So… what do you think? Do you want to take it? No worries if not, I just thought I\'d ask."',
@@ -180,8 +180,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           score: 0,
           reply: 'Dave looks at his watch. The ship wins.',
           replyEs: 'Dave mira el reloj. Gana el barco.',
-          feedback: 'You talked over the yes. When it goes quiet, whoever speaks first loses.',
-          feedbackEs: 'Has hablado encima del sí. Cuando hay silencio, pierde el que habla primero.',
+          feedback: 'You talked over the yes. She had no questions left. The only one missing was yours: which card?',
+          feedbackEs: 'Has hablado encima del sí. A ella no le quedaban preguntas. Faltaba la tuya: ¿con qué tarjeta?',
         },
       ],
     },
@@ -195,8 +195,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       sceneEs: 'Los dos del brazo. Ella lleva unos pendientes preciosos.',
       moves: [
         {
-          text: '"Wait. Those earrings. Where did you GET those?"',
-          textEs: '"Espera. Esos pendientes. ¿De dónde los has SACADO?"',
+          text: '"Wait! Those earrings. Where did you GET those?"',
+          textEs: '"¡Espera! Esos pendientes. ¿De dónde los has SACADO?"',
           score: 100,
           reply: 'Hand straight to her ear. "These? They were my mother\'s!"',
           replyEs: 'La mano directa a la oreja. "¿Estos? ¡Eran de mi madre!"',
@@ -204,8 +204,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Una cosa real que estás viendo. Nadie se va dejando a medias los pendientes de su madre.',
         },
         {
-          text: '"You are so beautiful, so elegant, both of you, wow, what a couple!"',
-          textEs: '"¡Qué guapa, qué elegante, los dos, madre mía, qué pareja!"',
+          text: '"You are so beautiful, so elegant, both of you, wow, what a couple."',
+          textEs: '"Qué guapa, qué elegante, los dos, madre mía, qué pareja."',
           score: 50,
           reply: '"Ha, thank you." She has heard it four times this street.',
           replyEs: '"Ja, gracias." Lo ha oído cuatro veces en esta misma calle.',
@@ -231,8 +231,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       questionEs: 'Jordi: "Yo te espero fuera, ¿eh?"',
       moves: [
         {
-          text: '"No no, you\'re the judge. Sit here. You know her face better than I do."',
-          textEs: '"No, no, tú eres el jurado. Siéntate aquí. Le conoces la cara mejor que yo."',
+          text: '"No no, you\'re the judge! Sit here. You know her face better than I do."',
+          textEs: '"¡No, no, tú eres el jurado! Siéntate aquí. Le conoces la cara mejor que yo."',
           score: 100,
           reply: 'He sits. He leans in. He has a job now.',
           replyEs: 'Se sienta. Se inclina. Ahora tiene un trabajo.',
@@ -240,8 +240,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Mételo dentro siempre. El que está fuera es el que dice "venga, vámonos".',
         },
         {
-          text: '"Perfect, we\'ll only be a minute! Have a sit down out there and I\'ll give her back to you good as new."',
-          textEs: '"¡Perfecto, es un minutito! Tú siéntate ahí fuera tranquilo, que ahora te la devuelvo como nueva."',
+          text: '"Perfect, we\'ll only be a minute. Have a sit down out there and I\'ll give her back to you good as new."',
+          textEs: '"Perfecto, es un minutito. Tú siéntate ahí fuera tranquilo, que ahora te la devuelvo como nueva."',
           score: 50,
           reply: 'He waits. He sighs. She can hear him sighing.',
           replyEs: 'Espera. Resopla. Y ella le oye resoplar.',
@@ -339,8 +339,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       questionEs: '"Jordi, ¿tú qué dices?"',
       moves: [
         {
-          text: '(To him, big smile) "Careful, jury. Which side wins?"',
-          textEs: '(A él, sonrisa enorme) "Cuidadito, jurado. ¿Qué lado gana?"',
+          text: '(To him, big smile) "Careful, jury! Which side wins?"',
+          textEs: '(A él, sonrisa enorme) "¡Cuidadito, jurado! ¿Qué lado gana?"',
           score: 100,
           reply: '"…That one. Clearly that one." He is getting his wallet out.',
           replyEs: '"…Ese. Ese, clarísimo." Ya está sacando la cartera.',
@@ -420,8 +420,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Dale trabajo al público. La amiga que cuenta no es la amiga que se va.',
         },
         {
-          text: '"Girls, two minutes, wait there for me!"',
-          textEs: '"¡Chicas, dos minutos, esperadme ahí!"',
+          text: '"Girls, two minutes, wait there for me."',
+          textEs: '"Chicas, dos minutos, esperadme ahí."',
           score: 50,
           reply: 'Three wait. Two have found a bar.',
           replyEs: 'Tres esperan. Dos han encontrado un bar.',
@@ -501,8 +501,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'El espejo va DESPUÉS del precio. Cuando ya se ha visto, se acabó el espectáculo.',
         },
         {
-          text: '"I can give you a voucher to use next time you\'re over!"',
-          textEs: '"¡Te puedo dar un cupón para la próxima vez que vengas!"',
+          text: '"I can give you a voucher to use next time you\'re over."',
+          textEs: '"Te puedo dar un cupón para la próxima vez que vengas."',
           score: 0,
           reply: 'It is in a bin by the hotel before midnight.',
           replyEs: 'Antes de las doce está en la papelera del hotel.',
@@ -519,8 +519,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       questionEs: '"Voy a salir guapísima en las fotos."',
       moves: [
         {
-          text: '"You are. Card or Apple Pay?"',
-          textEs: '"Pues sí. ¿Tarjeta o Apple Pay?"',
+          text: '"You are! Card or Apple Pay?"',
+          textEs: '"¡Pues sí! ¿Tarjeta o Apple Pay?"',
           score: 100,
           reply: 'Beep. Five friends screaming.',
           replyEs: 'Bip. Cinco amigas chillando.',
@@ -737,8 +737,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       sceneEs: 'La misma risa, la misma nariz, la misma chaqueta en dos colores.',
       moves: [
         {
-          text: '"No. Don\'t tell me. Sisters. …Who\'s the older one? Careful."',
-          textEs: '"No. No me lo digáis. Hermanas. …¿Quién es la mayor? Cuidado, ¿eh?"',
+          text: '"No! Don\'t tell me. Sisters. …Who\'s the older one? Careful."',
+          textEs: '"¡No! No me lo digáis. Hermanas. …¿Quién es la mayor? Cuidado, ¿eh?"',
           score: 100,
           reply: 'Both of them: "SHE is!" You are in.',
           replyEs: 'Las dos a la vez: "¡ELLA!" Ya estás dentro.',
@@ -780,8 +780,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Se lo va a vender ella a Pilar, y luego va a querer el suyo.',
         },
         {
-          text: '"Loli, sit down over there, you\'re next!"',
-          textEs: '"Loli, siéntate ahí, ¡que luego te toca a ti!"',
+          text: '"Loli, sit down over there, you\'re next."',
+          textEs: '"Loli, siéntate ahí, que luego te toca a ti."',
           score: 50,
           reply: 'Loli sits. Loli gets her phone out.',
           replyEs: 'Loli se sienta. Loli saca el móvil.',
@@ -843,8 +843,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       questionEs: '"¿Y cuánto vale el invento este?"',
       moves: [
         {
-          text: `"One is {currency}${PROMO} with a gift. Or {currency}${TWO} and the second one's free: one for you, one for Loli."`,
-          textEs: `"Una, {currency}${PROMO} con regalo. O {currency}${TWO} y la segunda va gratis: una para ti y otra para Loli."`,
+          text: `"{currency}${EUROPE} in Europe. Here, {currency}${PROMO} with a gift. Or {currency}${TWO} and the second one's free: one for you, one for Loli."`,
+          textEs: `"En Europa, {currency}${EUROPE}. Aquí, {currency}${PROMO} con regalo. O {currency}${TWO} y la segunda va gratis: una para ti y otra para Loli."`,
           score: 100,
           reply: 'They look at each other. That look. "Halves?" "Halves."',
           replyEs: 'Se miran. Esa mirada. "¿A medias?" "A medias."',
@@ -857,8 +857,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           score: 50,
           reply: '"We could share one, Pili."',
           replyEs: '"Podemos compartir una, Pili."',
-          feedback: 'There are always two options. You had two sisters in front of you and showed them one.',
-          feedbackEs: 'Siempre hay dos opciones. Tenías a dos hermanas delante y les has enseñado una.',
+          feedback: 'Two sisters in front of you, one mirror between them, and you only showed them one syringe.',
+          feedbackEs: 'Dos hermanas delante, compartiendo espejo, y solo les has enseñado una jeringa.',
         },
         {
           text: `"Normally {currency}${BASE}, but for two I'll go really low…"`,
@@ -915,8 +915,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       sceneEs: 'Un hombre solo, mirando una tienda de cremas como si fuera el motor de un coche.',
       moves: [
         {
-          text: '"You look like a man who\'s forgotten something."',
-          textEs: '"Tienes cara de haberte olvidado de algo."',
+          text: '"You look like a man who\'s forgotten something!"',
+          textEs: '"¡Tienes cara de haberte olvidado de algo!"',
           score: 100,
           reply: '"…Anniversary. Saturday. Is it that obvious?"',
           replyEs: '"…El aniversario. El sábado. ¿Tanto se me nota?"',
@@ -996,8 +996,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Los dos síes ahora son sobre ELLA. Lo has llevado de su ojo al sábado por la noche.',
         },
         {
-          text: '"You like it? You could use it as well, lots of men do!"',
-          textEs: '"¿Te gusta? ¡Tú también puedes usarlo, lo usan muchos hombres!"',
+          text: '"You like it? You could use it as well, lots of men do."',
+          textEs: '"¿Te gusta? Tú también puedes usarlo, lo usan muchos hombres."',
           score: 50,
           reply: '"Ha. I don\'t think so."',
           replyEs: '"Ja. No creo, ¿eh?"',
@@ -1041,8 +1041,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Le has abierto una puerta más barata y se ha asomado. Lo tuyo es la jeringa.',
         },
         {
-          text: `"For you, my friend, {currency}${VOUCHER}, special price!"`,
-          textEs: `"Para ti, amigo, {currency}${VOUCHER}, ¡precio especial!"`,
+          text: `"For you, my friend, {currency}${VOUCHER}, special price."`,
+          textEs: `"Para ti, amigo, {currency}${VOUCHER}, precio especial."`,
           score: 0,
           reply: '"What\'s wrong with it?"',
           replyEs: '"¿Qué le pasa?"',
@@ -1151,8 +1151,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Ha colado, por poco. Le has hecho una pregunta que llevaba un "no" dentro.',
         },
         {
-          text: '"Perfect! The instructions are on the back."',
-          textEs: '"¡Perfecto! Las instrucciones están por detrás."',
+          text: '"Perfect. The instructions are on the back."',
+          textEs: '"Perfecto. Las instrucciones están por detrás."',
           score: 0,
           reply: 'That sample will be in her handbag in 2031.',
           replyEs: 'Esa muestra seguirá en su bolso en 2031.',
@@ -1277,8 +1277,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       sceneEs: 'Cuatro bolsas. Ninguna es para ella.',
       moves: [
         {
-          text: '"All those bags. Go on, which one\'s yours?"',
-          textEs: '"Cuántas bolsas. A ver, ¿cuál es la tuya?"',
+          text: '"All those bags! Go on, which one\'s yours?"',
+          textEs: '"¡Cuántas bolsas! A ver, ¿cuál es la tuya?"',
           score: 100,
           reply: 'She looks down at them. "…None!" And she starts laughing.',
           replyEs: 'Se las mira. "…¡Ninguna!" Y se echa a reír.',
@@ -1286,8 +1286,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Una mirada, una pregunta, y ya te ha dicho ella cómo venderle.',
         },
         {
-          text: '"Let me help you with those, they look heavy!"',
-          textEs: '"¡Deja que te ayude con eso, que pesa mucho!"',
+          text: '"Let me help you with those, they look heavy."',
+          textEs: '"Deja que te ayude con eso, que pesa mucho."',
           score: 50,
           reply: '"No, no, I\'m fine, thank you, dear."',
           replyEs: '"No, no, ya puedo, gracias, cariño."',
@@ -1313,8 +1313,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       questionEs: '"Pero no voy a comprar nada, ¿eh?"',
       moves: [
         {
-          text: '"Did I ask you? Bags down. Head back. Two minutes, just for you."',
-          textEs: '"¿Te he preguntado yo? Bolsas al suelo. Cabeza atrás. Dos minutos para ti."',
+          text: '"Did I ask you? Bags down! Head back. Two minutes, just for you."',
+          textEs: '"¿Te he preguntado yo? ¡Bolsas al suelo! Cabeza atrás. Dos minutos para ti."',
           score: 100,
           reply: 'The bags go down. So do her shoulders.',
           replyEs: 'Deja las bolsas. Y se le bajan los hombros.',
@@ -1322,8 +1322,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Con morro, con cariño, y le has quitado el peso. Ahora sí que está sentada.',
         },
         {
-          text: '"No no, no obligation at all, absolutely none, don\'t worry, you\'re free to go!"',
-          textEs: '"¡No, no, sin ningún compromiso, ninguno, de verdad, tranquila, que no pasa nada!"',
+          text: '"No no, no obligation at all, absolutely none, don\'t worry, you\'re free to go."',
+          textEs: '"No, no, sin ningún compromiso, ninguno, de verdad, tranquila, que no pasa nada."',
           score: 50,
           reply: '"Good." The bags stay on her lap.',
           replyEs: '"Mejor." Las bolsas siguen encima.',
@@ -1394,8 +1394,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Nunca iba de él. Le has dado permiso, y con una sonrisa.',
         },
         {
-          text: '"Just don\'t tell him what it cost!"',
-          textEs: '"¡Pues no le digas lo que te ha costado!"',
+          text: '"Just don\'t tell him what it cost."',
+          textEs: '"Pues no le digas lo que te ha costado."',
           score: 50,
           reply: '"Forty years married, he\'ll know."',
           replyEs: '"Cuarenta años casados, se entera seguro."',
@@ -1415,8 +1415,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
     },
     {
       place: 'budget',
-      scene: `She is in love with it, but {currency}${PROMO} is too much and it is not an act.`,
-      sceneEs: `Está enamorada, pero {currency}${PROMO} es demasiado, y no es teatro.`,
+      scene: `She is in love with it. You have held {currency}${PROMO} once already, and this is not an act.`,
+      sceneEs: `Está enamorada. Ya has aguantado una vez los {currency}${PROMO}, y esto no es teatro.`,
       question: '"It\'s just a lot, dear. It\'s really a lot."',
       questionEs: '"Es que es mucho, cariño. De verdad que es mucho."',
       moves: [
@@ -1506,8 +1506,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Se conoce el juego, así que ponla de árbitro. A las expertas les encanta puntuar.',
         },
         {
-          text: '"It\'s a hyaluronic syringe, no needles, instant lifting, come and see!"',
-          textEs: '"Es una jeringa de hialurónico, sin agujas, efecto lifting inmediato, ¡ven a verlo!"',
+          text: '"It\'s a hyaluronic syringe, no needles, instant lifting, come and see."',
+          textEs: '"Es una jeringa de hialurónico, sin agujas, efecto lifting inmediato, ven a verlo."',
           score: 50,
           reply: '"I know what it is." But she is curious what you do with it.',
           replyEs: '"Ya sé lo que es." Pero quiere ver qué haces con ella.',
@@ -1605,8 +1605,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       questionEs: '"Mis chicas se volverían locas con esto."',
       moves: [
         {
-          text: '"Then they need to see it on you first. Visa or Mastercard?"',
-          textEs: '"Pues primero que te lo vean a ti. ¿Visa o Mastercard?"',
+          text: '"Then they need to see it on you first! Visa or Mastercard?"',
+          textEs: '"¡Pues primero que te lo vean a ti! ¿Visa o Mastercard?"',
           score: 100,
           reply: '"Ha! That\'s my line." Card out.',
           replyEs: '"¡Ja! Esa frase es mía." Tarjeta fuera.',
@@ -1707,8 +1707,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
     },
     {
       place: 'price',
-      scene: `You say {currency}${PROMO} with the gift. She puts her hand on her heart.`,
-      sceneEs: `Le dices {currency}${PROMO} con el regalo. Se lleva la mano al pecho.`,
+      scene: `You have held {currency}${PROMO} with the gift once already. She puts her hand on her heart.`,
+      sceneEs: `Ya has aguantado una vez los {currency}${PROMO} con el regalo. Se lleva la mano al pecho.`,
       question: '"Ay, you\'re killing me! I\'ll give you fifty."',
       questionEs: '"¡Ay, que me matas! Te doy cincuenta."',
       moves: [
@@ -1866,8 +1866,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Él tiene un trabajo y ella tiene permiso. Es su primer minuto tranquilo del día.',
         },
         {
-          text: '"Don\'t worry, I\'ll be super quick!" (You rush it)',
-          textEs: '"¡No te preocupes, acabo rapidísimo!" (Vas a toda prisa)',
+          text: '"Don\'t worry, I\'ll be super quick." (You rush it)',
+          textEs: '"No te preocupes, acabo rapidísimo." (Vas a toda prisa)',
           score: 50,
           reply: 'She watches Finn, not the mirror.',
           replyEs: 'Está mirando a Finn, no al espejo.',
@@ -1923,8 +1923,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
     },
     {
       place: 'budget',
-      scene: `She has heard {currency}${PROMO}. She is looking at the pushchair.`,
-      sceneEs: `Ya ha oído {currency}${PROMO}. Está mirando el carrito.`,
+      scene: `You have held {currency}${PROMO} once already. She is looking at the pushchair.`,
+      sceneEs: `Ya has aguantado una vez los {currency}${PROMO}. Está mirando el carrito.`,
       question: '"I can\'t spend that on me. He needs shoes."',
       questionEs: '"No me puedo gastar eso en mí. Él necesita zapatos."',
       moves: [
@@ -1965,8 +1965,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       questionEs: '"Ay, Dios. Finn. Ahora sí que me la tengo que llevar, ¿no?"',
       moves: [
         {
-          text: '"He closed you, not me. Card?" (The machine is already in your hand)',
-          textEs: '"Te ha cerrado él, no yo. ¿Tarjeta?" (Ya tienes el datáfono en la mano)',
+          text: '"He closed you, not me! Card?" (The machine is already in your hand)',
+          textEs: '"¡Te ha cerrado él, no yo! ¿Tarjeta?" (Ya tienes el datáfono en la mano)',
           score: 100,
           reply: 'She laughs so hard she nearly drops the card.',
           replyEs: 'Se ríe tanto que casi se le cae la tarjeta.',
@@ -2107,8 +2107,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       sceneEs: 'Espera el número. No parece preocuparle.',
       moves: [
         {
-          text: `"Two ways. {currency}${PROMO} and a gift. Or {currency}${TWO} and the second is free, so she stops stealing yours."`,
-          textEs: `"Dos opciones. {currency}${PROMO} y un regalo. O {currency}${TWO} y la segunda gratis, y así deja de robarte la tuya."`,
+          text: `"{currency}${EUROPE} in Europe. Here, {currency}${PROMO} and a gift. Or {currency}${TWO} and the second is free, so she stops stealing yours."`,
+          textEs: `"En Europa, {currency}${EUROPE}. Aquí, {currency}${PROMO} y un regalo. O {currency}${TWO} y la segunda gratis, y así deja de robarte la tuya."`,
           score: 100,
           reply: '"The second one. It is her birthday." You never touched a discount.',
           replyEs: '"La segunda. Que es su cumpleaños." Ni has tocado un descuento.',
@@ -2121,12 +2121,12 @@ export const BATCH_1: Record<string, DailyBeats> = {
           score: 50,
           reply: '"Very well." She takes one. She would have taken two.',
           replyEs: '"Muy bien." Se lleva una. Se habría llevado dos.',
-          feedback: 'A good sale with a better one standing right next to it. Always show both.',
-          feedbackEs: 'Una buena venta, con otra mejor justo al lado. Enseña siempre las dos.',
+          feedback: 'A good sale with a better one standing right next to it. She has a daughter. Show her both.',
+          feedbackEs: 'Una buena venta, con otra mejor justo al lado. Tiene una hija: enséñale las dos.',
         },
         {
-          text: `"It's {currency}${BASE}, but don't worry, I can go down a lot!"`,
-          textEs: `"Son {currency}${BASE}, pero tranquila, ¡que te bajo mucho!"`,
+          text: `"It's {currency}${BASE}, but don't worry, I can go down a lot."`,
+          textEs: `"Son {currency}${BASE}, pero tranquila, que te bajo mucho."`,
           score: 0,
           reply: '"I was not worried." Now she is.',
           replyEs: '"No estaba preocupada." Ahora sí.',
@@ -2159,8 +2159,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Normalmente es la frase buena. Pero ya lo estaba haciendo ella, y has hablado tú primero.',
         },
         {
-          text: `"Or I can do it for {currency}${NO_GIFT} if that's easier!"`,
-          textEs: `"¡O te la dejo en {currency}${NO_GIFT} si te va mejor!"`,
+          text: `"Or I can do it for {currency}${NO_GIFT} if that's easier."`,
+          textEs: `"O te la dejo en {currency}${NO_GIFT} si te va mejor."`,
           score: 0,
           reply: 'She was looking for her glasses.',
           replyEs: 'Estaba buscando las gafas.',
@@ -2359,8 +2359,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       sceneEs: 'Una guía con banderita, cuarenta personas, y Rosa mandando desde atrás.',
       moves: [
         {
-          text: '"You\'re the boss of this group, aren\'t you? Don\'t lie to me."',
-          textEs: '"Tú eres la que manda en este grupo, ¿verdad? No me mientas."',
+          text: '"You\'re the boss of this group, aren\'t you? Don\'t lie to me!"',
+          textEs: '"Tú eres la que manda en este grupo, ¿verdad? ¡No me mientas!"',
           score: 100,
           reply: '"Somebody has to be." She stops. So do six others.',
           replyEs: '"Alguien tiene que mandar." Se para. Y otras seis con ella.',
@@ -2395,8 +2395,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       questionEs: '"Que nos vamos en veinte minutos, criatura."',
       moves: [
         {
-          text: '"I need two. You\'ll be back on that coach looking better than the guide."',
-          textEs: '"Yo necesito dos. Y vuelves al autobús más guapa que la guía."',
+          text: '"I need two! You\'ll be back on that coach looking better than the guide."',
+          textEs: '"¡Yo necesito dos! Y vuelves al autobús más guapa que la guía."',
           score: 100,
           reply: '"That is not difficult." In she comes, with two friends.',
           replyEs: '"Tampoco es difícil." Y entra, con dos amigas.',
@@ -2413,8 +2413,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Te ha dicho que va justa y le has ofrecido una visita guiada. Un producto, dos minutos.',
         },
         {
-          text: '"Oh, you\'d better hurry then, you don\'t want to miss it!"',
-          textEs: '"¡Uy, pues date prisa, que lo pierdes!"',
+          text: '"Oh, you\'d better hurry then, you don\'t want to miss it."',
+          textEs: '"Uy, pues date prisa, que lo pierdes."',
           score: 0,
           reply: '"How thoughtful!" She hurries. Away from you.',
           replyEs: '"¡Qué detalle!" Se da prisa. En dirección contraria.',
@@ -2501,8 +2501,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
       questionEs: '"¿Y para todo el autobús? ¿Qué precio?"',
       moves: [
         {
-          text: '"First yours, boss. Visa or Mastercard? Then we talk about your army."',
-          textEs: '"Primero la tuya, jefa. ¿Visa o Mastercard? Y luego hablamos de tu ejército."',
+          text: '"First yours, boss! Visa or Mastercard? Then we talk about your army."',
+          textEs: '"¡Primero la tuya, jefa! ¿Visa o Mastercard? Y luego hablamos de tu ejército."',
           score: 100,
           reply: '"Mastercard." Behind her, a queue.',
           replyEs: '"Mastercard." Detrás de ella, una cola.',
@@ -2519,8 +2519,8 @@ export const BATCH_1: Record<string, DailyBeats> = {
           feedbackEs: 'Le has bajado el precio a todas por un quizá. Cierra a una, y las demás pagan lo mismo.',
         },
         {
-          text: '"For forty people? Wow, I\'d have to work it out, give me ten minutes!"',
-          textEs: '"¿Para cuarenta? Uf, tendría que hacer números, ¡dame diez minutos!"',
+          text: '"For forty people? Wow, I\'d have to work it out, give me ten minutes."',
+          textEs: '"¿Para cuarenta? Uf, tendría que hacer números, dame diez minutos."',
           score: 0,
           reply: 'The coach leaves in eight.',
           replyEs: 'El autobús sale en ocho.',

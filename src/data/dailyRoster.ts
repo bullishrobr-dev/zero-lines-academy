@@ -307,7 +307,7 @@ export const DAILY_ROSTER: DailyCustomer[] = [
     from: '62, Ipswich',
     fromEs: '62, Ipswich',
     story: 'Says "how much?" before he says hello. He once asked it about a park bench.',
-    storyEs: 'Dice "¿cuánto es?" antes que hola. Una vez lo preguntó por un banco del parque.',
+    storyEs: 'Pregunta "¿cuánto es?" antes de decir hola. Una vez lo preguntó por un banco del parque.',
     best: 'promo',
   },
   {
@@ -316,7 +316,7 @@ export const DAILY_ROSTER: DailyCustomer[] = [
     from: '29, Nottingham, with Jack, her husband',
     fromEs: '29, Nottingham, con Jack, su marido',
     story: 'Married nine days. They have not disagreed about anything yet, not even the towels.',
-    storyEs: 'Casados desde hace nueve días. Aún no han discutido por nada, ni por las toallas.',
+    storyEs: 'Llevan nueve días casados. Aún no han discutido por nada, ni por las toallas.',
     best: 'promo',
     optionBAt: 3,
   },
@@ -353,7 +353,7 @@ export const DAILY_ROSTER: DailyCustomer[] = [
     from: '55, Évora',
     fromEs: '55, Évora',
     story: 'Strips cork off trees for a living. Big hands, a lot of sun, nine words a day.',
-    storyEs: 'Saca el corcho de los árboles. Manos grandes, mucho sol, y nueve palabras al día.',
+    storyEs: 'Vive de sacar corcho de los alcornoques. Manos grandes, mucho sol, y nueve palabras al día.',
     best: 'no-gift',
   },
   {
@@ -417,7 +417,7 @@ export const DAILY_ROSTER: DailyCustomer[] = [
     from: '80, Brighton',
     fromEs: '80, Brighton',
     story: 'Gloves, red lipstick, three husbands so far. She started flirting before you did.',
-    storyEs: 'Guantes, labios rojos y tres maridos hasta la fecha. Empezó a coquetear ella antes que tú.',
+    storyEs: 'Guantes, labios rojos y tres maridos hasta la fecha. A coquetear ha empezado ella.',
     best: 'promo',
   },
 ];

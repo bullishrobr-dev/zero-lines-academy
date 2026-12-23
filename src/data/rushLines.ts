@@ -433,7 +433,7 @@ export const RUSH_LINES: RushLine[] = [
     moves: [
       {
         text: '"Good, that\'s it working. Hands down. Like the gym, it settles."',
-        textEs: '"Bien, eso es que trabaja. Manos quietas. Como el gimnasio, se pasa."',
+        textEs: '"Bien, eso es que trabaja. Manos quietas. Como las agujetas: se pasa."',
         score: 100,
       },
       {
@@ -462,8 +462,8 @@ export const RUSH_LINES: RushLine[] = [
         score: 100,
       },
     ],
-    why: 'Two eyes the same and there is nothing left to compare.',
-    whyEs: 'Con los dos ojos iguales ya no hay nada que comparar.',
+    why: 'No price yet, so keep it to compare. Later it buys you time to close.',
+    whyEs: 'Aún no hay precio: guárdalo para comparar. Luego te da tiempo para cerrar.',
   },
   {
     id: 'demo-4',
@@ -677,7 +677,7 @@ export const RUSH_LINES: RushLine[] = [
     moves: [
       {
         text: '"Of course not! What is this, a supermarket? Talk to me."',
-        textEs: '"¡Claro que no! ¿Qué es esto, un supermercado? Habla conmigo."',
+        textEs: '"¡Claro que no! ¿Qué es esto, un supermercado? Venga, regatéame."',
         score: 100,
       },
       {
@@ -841,7 +841,7 @@ export const RUSH_LINES: RushLine[] = [
     moves: [
       {
         text: '"It does that. Have you got another one, or your phone?"',
-        textEs: '"Eso lo hace mucho, tranquila. ¿Tienes otra, o el móvil?"',
+        textEs: '"Este aparato lo hace mucho, tranquila. ¿Tienes otra, o el móvil?"',
         score: 100,
       },
       {
@@ -953,7 +953,7 @@ export const RUSH_LINES: RushLine[] = [
       },
     ],
     why: 'Agree that it is expensive and you have priced yourself out.',
-    whyEs: 'Si le das la razón con el precio, te has echado tú de la venta.',
+    whyEs: 'Si le das la razón con el precio, la venta te la cargas tú.',
   },
   {
     id: 'budget-2',
@@ -963,7 +963,7 @@ export const RUSH_LINES: RushLine[] = [
     moves: [
       {
         text: '"I\'ve known you two minutes and you\'re robbing me already!"',
-        textEs: '"¡Te conozco hace dos minutos y ya me estás robando!"',
+        textEs: '"¡Hace dos minutos que te conozco y ya me estás robando!"',
         score: 100,
       },
       {
@@ -1028,7 +1028,7 @@ export const RUSH_LINES: RushLine[] = [
       },
       {
         text: '"On presents, I bet. And what did you get for you?"',
-        textEs: '"En regalos, seguro. ¿Y a ti qué te has comprado?"',
+        textEs: '"En regalos, seguro. ¿Y para ti qué has comprado?"',
         score: 100,
       },
     ],
@@ -1043,7 +1043,7 @@ export const RUSH_LINES: RushLine[] = [
     moves: [
       {
         text: '"For twenty I\'ll let you hold it! Come on, a real number."',
-        textEs: '"¡Por veinte te dejo tocarla! Venga, un número de verdad."',
+        textEs: '"¡Por veinte te dejo mirarla! Venga, un número de verdad."',
         score: 100,
       },
       {
@@ -1103,7 +1103,7 @@ export const RUSH_LINES: RushLine[] = [
     moves: [
       {
         text: '"You\'re killing me! Say your number and I\'ll get my manager."',
-        textEs: '"¡Me estás matando! Dime tu número y voy a por mi encargado."',
+        textEs: '"¡Me estás matando! Dime una cifra y voy a por mi encargado."',
         score: 100,
       },
       {
@@ -1181,7 +1181,7 @@ export const RUSH_LINES: RushLine[] = [
     id: 'think-4',
     place: 'think',
     question: '"Have you got a card I can take?"',
-    questionEs: '"¿Tienes una tarjeta que me lleve?"',
+    questionEs: '"¿Tienes una tarjeta que me pueda llevar?"',
     moves: [
       {
         text: '"I\'ve got a machine for yours! Tell me what\'s stopping you."',
@@ -1245,7 +1245,7 @@ export const RUSH_LINES: RushLine[] = [
     moves: [
       {
         text: '"All week? Then you could be wearing it all week."',
-        textEs: '"¿Toda la semana? Pues llévala puesta toda la semana."',
+        textEs: '"¿Toda la semana? Pues estrénala hoy y la luces hasta el último día."',
         score: 100,
       },
       {
@@ -1603,7 +1603,7 @@ export const RUSH_LINES: RushLine[] = [
       },
     ],
     why: 'Swear there is no catch and she starts looking for it. Make her laugh.',
-    whyEs: 'Si juras que no hay, se pone a buscarla. Hazle reír.',
+    whyEs: 'Si juras que no hay, se pone a buscarla. Hazla reír.',
   },
   {
     id: 'scam-3',

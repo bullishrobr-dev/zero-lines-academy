@@ -87,7 +87,7 @@ const COPY = {
     leave: 'Dejar esta partida',
     theyWalked: 'Se ha ido. Mejor di esto.',
     seeResult: 'Ver cómo te ha ido',
-    ending: { time: 'Se acabó el tiempo.', walked: 'Se te han ido tres.\nLa tienda, vacía.', cleared: 'Te las has hecho todas.' },
+    ending: { time: 'Se acabó el tiempo.', walked: 'Se te han ido tres.\nLa tienda, vacía.', cleared: 'Has podido con todas.' },
     nobody: 'No se ha quedado nadie. De aquí solo se puede ir a mejor.',
     first: 'Ese es el número que tienes que superar.',
     beat: (was: number) => `Récord nuevo. El de antes era ${was}.`,

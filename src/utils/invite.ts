@@ -170,7 +170,7 @@ export function missingMessage(p: MissingPerson, lang: Lang, link: string, now: 
 
   // Both of these have been in before, but maybe weeks ago and on another phone.
   const wayIn = es
-    ? `Si te pide entrar, tu usuario es ${username}. ¿Has perdido la contraseña? Dímelo y te doy otra.`
+    ? `Si te pide el usuario, es ${username}. ¿Has perdido la contraseña? Dímelo y te doy otra.`
     : `If it asks you to sign in, your username is ${username}. Lost the password? Tell me and I'll sort you a new one.`;
 
   if (p.why === 'notStarted') {

@@ -74,7 +74,7 @@ const TARGETS = {
      first file reads fourteen of forty-two. */
   dailyLater: {
     file: 'src/data/dailyCustomers2.ts',
-    correct: String.raw`'"With what in it? You timed it, you measured it, you said yes twice. THAT\'S your spreadsheet. Visa or Mastercard?"'`,
+    correct: String.raw`'"With what in it? You timed it, you measured it, you said yes twice. THAT\'S your spreadsheet! Visa or Mastercard?"'`,
   },
   /* Rush hour. The anchor is the line that keeps them. */
   rush: {

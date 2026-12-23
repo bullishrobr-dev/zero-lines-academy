@@ -42,7 +42,7 @@ const COPY = {
     carryOn: 'Seguir',
     paid: (n: string) => `${n} ha pagado`,
     walked: (n: string) => `${n} se ha ido`,
-    walkedSub: 'Pasa. Mañana, otro.',
+    walkedSub: 'Cosas que pasan. Mañana, otro.',
     week: 'Esta semana',
     tomorrow: 'Mañana, otro',
   },

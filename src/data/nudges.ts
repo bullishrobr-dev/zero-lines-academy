@@ -279,10 +279,10 @@ export const NUDGES: Nudge[] = [
   {
     id: 'drill-silence',
     kind: 'drill',
-    title: 'Practise the silence',
-    titleEs: 'Practica el silencio',
-    body: `Ask your closing question, then count to five in your head. Whoever speaks first loses.`,
-    bodyEs: `Haz tu pregunta de cierre y cuenta hasta cinco por dentro. El que habla primero, pierde.`,
+    title: 'Practise the ask',
+    titleEs: 'Practica cómo pedirlo',
+    body: `"Visa or Mastercard?" Say it out loud three times, with the machine already in your hand. Which card, never whether.`,
+    bodyEs: `"¿Visa o Mastercard?" Dilo en voz alta tres veces, con el datáfono ya en la mano. Con qué tarjeta, nunca si la quiere.`,
     route: '/exercises',
   },
   {
