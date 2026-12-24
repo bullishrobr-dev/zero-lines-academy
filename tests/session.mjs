@@ -302,12 +302,14 @@ async function theOwner() {
     person('44444444-4444-4444-8444-444444444444', 'andorraone', 'Andorra One', 'employee', 'andorra'),
     person('55555555-5555-4555-8555-555555555555', 'managedtwo', 'Managed Two', 'employee', 'andorra', { manager_id: other.id })]);
   await p.signIn('testowner');
-  await p.lands('#/');
-  await p.page.waitForTimeout(500);
+  await p.lands('#/home', 9000);
   await p.page.goto(BASE + '/#/manager');
-  await p.page.waitForTimeout(2500);
+  // Waits for the list as a person would. On a slow phone with a bad signal it takes
+  // nearly five seconds, and a look at two and a half once called that a missing team.
+  const all = ['Test Seller', 'Andorra One', 'Managed Two'];
+  await p.page.waitForFunction((names) => names.every((n) => document.body.innerText.includes(n)), all, { timeout: 15000 }).catch(() => {});
   const text = await p.page.evaluate(() => document.body.innerText);
-  const missing = ['Test Seller', 'Andorra One', 'Managed Two'].filter((n) => !text.includes(n));
+  const missing = all.filter((n) => !text.includes(n));
   check('the owner sees every seller in both shops', !missing.length, `missing ${missing.join(', ')}; at ${await p.at()}`);
 
   // Half an answer must not turn into "none of these people ever started".
@@ -688,7 +690,16 @@ const blocks = {
   newSeller, reopening, shownTheDoor, signingOut, theOwner, anotherPhone, sharedTablet, theLink,
   firstOpeningAfterAnUpdate, lateAnswers, aNewPhone, aSecondPhone, aLateBackup, aFullPhone, openTwice,
 };
-const outside = (await Promise.all(Object.entries(blocks).filter(([k]) => !ONLY || ONLY === k).map(([k, f]) => f().catch((e) => { check(k, false, e.message.split('\n').slice(0, 4).join(' | ')); return []; })))).flat();
+/* A few phones at a time. All fifteen at once is more browsers than a small CI
+   machine can draw, and then what fails is the machine and not the app. */
+const queue = Object.entries(blocks).filter(([k]) => !ONLY || ONLY === k);
+const outside = [];
+await Promise.all(Array.from({ length: Number(process.env.ZL_PHONES) || 5 }, async () => {
+  while (queue.length) {
+    const [name, run] = queue.shift();
+    outside.push(...await run().catch((e) => { check(name, false, e.message.split('\n').slice(0, 4).join(' | ')); return []; }));
+  }
+}));
 check('nothing was sent anywhere real', !outside.length, [...new Set(outside)].join(', '));
 server.close();
 const failed = results.filter((r) => !r).length;
