@@ -481,11 +481,14 @@ export const syringeData = {
          *
          * The eye is not the reward for buying. It is what keeps her in the
          * chair long enough TO buy, and the full order is in demo step 8.
+         *
+         * Before a price there is nothing to close yet, so it waits. December
+         * 2026: "Hold it until the price."
          */
         title: 'She asks for the second eye first?',
         titleEs: '\u00bfTe pide el segundo ojo antes?',
-        text: 'Never make her buy to earn it \u2014 that is a bargain, and it tells her the demo is over. Say yes, and then use the time: "Of course, let me do it." Hands busy, keep closing, and the voucher comes out while she still cannot see the result. The longer she is sitting there, the longer you have.',
-        textEs: 'Nunca le hagas comprar para ganarse el otro \u2014 eso es un trato, y le dice que la demo se ha acabado. Dile que s\u00ed, y aprovecha el tiempo: "Claro, te lo hago." Manos ocupadas, sigues cerrando, y el cup\u00f3n sale mientras todav\u00eda no puede verse el resultado. Cuanto m\u00e1s rato siga sentada, m\u00e1s tiempo tienes t\u00fa.',
+        text: 'No price yet? Hold it: "Not yet. Look at this one, now look at that one. Which side is winning?" Then go to the price. Once she has heard it, say yes: "Of course, let me do it." Hands busy, keep closing, and the voucher comes out while she still cannot see the result. And never make her buy to earn it — that is a bargain, and it tells her the demo is over.',
+        textEs: '¿Aún sin precio? Te lo guardas: "Todavía no. Mira este, y ahora mira ese. ¿Qué lado va ganando?" Y al precio. Cuando ya lo ha oído, le dices que sí: "Claro, te lo hago." Manos ocupadas, sigues cerrando, y el cupón sale mientras todavía no puede verse el resultado. Y nunca le hagas comprar para ganarse el otro — eso es un trato, y le dice que la demo se ha acabado.',
       },
       {
         icon: 'Users',

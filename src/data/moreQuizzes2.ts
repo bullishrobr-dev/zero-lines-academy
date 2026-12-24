@@ -869,26 +869,26 @@ const quizOneEyeDemo: GeneralQuiz = {
     },
     {
       question:
-        "She asks, BEFORE buying: 'Do the other eye so I can see the full result.' What do you say?",
+        "You have not said a price yet. She asks: 'Do the other eye so I can see the full result.' What do you say?",
       questionEs:
-        "Te pide, ANTES de comprar: 'Hazme el otro ojo para ver el resultado completo.' ¿Qué le dices?",
+        "Aún no has dicho ningún precio. Te pide: 'Hazme el otro ojo para ver el resultado completo.' ¿Qué le dices?",
       options: [
-        "\"The full result happens at home with daily use\" — keep the contrast and move her along to the price",
-        "Say yes — start the eye, and keep closing the whole time your hands are busy",
+        "\"Of course, darling, close your eyes\" — more minutes in your chair are always worth having",
+        "\"Not yet. Look at this one, now look at that one. Which side is winning?\" — then the price",
         "\"If you buy it, I'll do the other one, yeah?\" — condition it on the purchase",
         "Say you are not allowed to do both eyes on the same customer, and that the rule is not really yours to bend"
       ],
       optionsEs: [
-        "\"El resultado completo llega en casa con el uso diario\" — mantienes el contraste y pasas al precio",
-        "Que sí — le empiezas el ojo y sigues cerrando todo el rato que tienes las manos ocupadas",
+        "\"Claro que sí, cariño, cierra los ojos\" — más minutos en tu silla siempre vienen bien",
+        "\"Todavía no. Mira este, y ahora mira ese. ¿Qué lado va ganando?\" — y luego el precio",
         "\"Si te lo llevas, te hago el otro, ¿vale?\" — se lo condicionas a la compra",
         "Decirle que no te dejan hacer los dos ojos a la misma clienta, y que la norma no es tuya para saltártela"
       ],
       correctIndex: 1,
       explanation:
-        `Conditioning it was the old answer and the owner has thrown it out — "absolutely not". The second eye is not a bargaining chip, it is the instrument you close with, and she has just asked you for more time in your chair. So take it: start the eye and keep working. "Can I ask you honestly — what's the problem? You told me you like it. You told me you would use it." Then you say "a bit too expensive?" for her, and the voucher comes out with your hands still busy — {currency}${SYR_NO_GIFT} down to {currency}${SYR_VOUCHER}, single syringe only. She sees both eyes last, in the mirror, five or ten seconds, and then she decides.`,
+        `There is no price on the table, so there is nothing to close yet, and that eye would be spent on nothing. Hold it: it is the "before" sitting right next to your "after", and it argues for you. Once she has heard the number and she asks again, it is a different story. Then you say yes, start the eye and keep closing with your hands busy, and the voucher comes out before she has seen the result — {currency}${SYR_NO_GIFT} down to {currency}${SYR_VOUCHER}, single syringe only. What it never is, before or after, is a bargaining chip.`,
       explanationEs:
-        `Condicionarlo era la respuesta vieja y el jefe la ha tirado a la basura — "en absoluto". El segundo ojo no es moneda de cambio, es el instrumento con el que cierras, y ella acaba de pedirte más tiempo en tu silla. Pues te lo quedas: le empiezas el ojo y sigues trabajando. "¿Te puedo preguntar una cosa honestamente? ¿Cuál es el problema? Me has dicho que te gusta. Me has dicho que lo usarías." Luego dices "¿un poco caro?" por ella, y el cupón sale con las manos todavía ocupadas — de {currency}${SYR_NO_GIFT} a {currency}${SYR_VOUCHER}, solo la jeringa sola. Los dos ojos los ve al final, en el espejo, cinco o diez segundos, y entonces decide.`
+        `Aún no hay precio encima de la mesa, así que todavía no hay nada que cerrar, y ese ojo te lo gastarías para nada. Guárdatelo: es el "antes" justo al lado de tu "después", y discute por ti. Cuando ya ha oído el número y te lo vuelve a pedir, es otra historia. Entonces le dices que sí, le empiezas el ojo y sigues cerrando con las manos ocupadas, y el cupón sale antes de que vea el resultado — de {currency}${SYR_NO_GIFT} a {currency}${SYR_VOUCHER}, solo la jeringa sola. Lo que no es nunca, ni antes ni después, es moneda de cambio.`
     },
     {
       question:

@@ -703,8 +703,8 @@ export const closingLessons: Record<string, Lesson> = {
       },
       {
         type: 'keypoint',
-        text: `"I never do the other eye" is the owner's own line, and it is not stinginess — the second eye is a card, and you play it to close. Never as kindness, and never, ever as a price: it comes out when the money has stalled, as the cover for the number coming down and as a reason she is still sitting in front of you. That is in Asking For The Money. And if she asks you for it herself before she has bought anything, you say yes — she has just handed you more minutes in that chair, and you spend every one of them closing. Until then, the untouched eye stays untouched and keeps arguing for you.`,
-        textEs: `"Yo nunca hago el otro ojo" es la frase del jefe, y no es tacañería — el segundo ojo es una carta, y se juega para cerrar. Nunca por amabilidad, y nunca jamás como precio: sale cuando el dinero se ha atascado, como tapadera de que el número baje y como motivo para que ella siga ahí sentada delante de ti. Eso está en Pedir el Dinero. Y si te lo pide ella antes de haber comprado nada, le dices que sí — acaba de regalarte más minutos en esa silla, y te los gastas todos cerrando. Hasta entonces, el ojo sin tocar sigue sin tocar y sigue discutiendo por ti.`,
+        text: `"I never do the other eye" is the owner's own line, and it is not stinginess — the second eye is a card, and you play it to close. Never as kindness, and never, ever as a price: it comes out when the money has stalled, as the cover for the number coming down and as a reason she is still sitting in front of you. That is in Asking For The Money. And if she asks you for it herself before she has heard a price: "Not yet. Look at this one, now look at that one. Which side is winning?" There is nothing to close yet, so the untouched eye stays untouched and keeps arguing for you. Once the price is out and she asks, you say yes — she has just handed you more minutes in that chair, and you spend every one of them closing.`,
+        textEs: `"Yo nunca hago el otro ojo" es la frase del jefe, y no es tacañería — el segundo ojo es una carta, y se juega para cerrar. Nunca por amabilidad, y nunca jamás como precio: sale cuando el dinero se ha atascado, como tapadera de que el número baje y como motivo para que ella siga ahí sentada delante de ti. Eso está en Pedir el Dinero. Y si te lo pide ella antes de haber oído un precio: "Todavía no. Mira este, y ahora mira ese. ¿Qué lado va ganando?" Aún no hay nada que cerrar, así que el ojo sin tocar sigue sin tocar y sigue discutiendo por ti. Cuando el precio ya está dicho y te lo pide, le dices que sí — acaba de regalarte más minutos en esa silla, y te los gastas todos cerrando.`,
       },
       {
         type: 'paragraph',
@@ -996,8 +996,8 @@ export const closingLessons: Record<string, Lesson> = {
           'Necesitas la palabra, en voz alta, con su voz — porque dentro de dos minutos se la vas a repetir. Un gesto no se le puede devolver, y citarte a ti mismo menos todavía.',
       },
       {
-        question: 'She asks you to do the other eye too, before she has bought anything. What do you say?',
-        questionEs: 'Te pide que le hagas el otro ojo también, antes de haber comprado nada. ¿Qué le dices?',
+        question: 'She has heard the price and she has not said yes. Now she asks you to do the other eye too. What do you say?',
+        questionEs: 'Ya ha oído el precio y no te ha dicho que sí. Ahora te pide que le hagas el otro ojo también. ¿Qué le dices?',
         options: [
           '"If you buy it, I\'ll do the other one, yeah?" — no second eye until she pays',
           'Yes — and you keep closing the whole time your hands are busy',
@@ -1012,9 +1012,9 @@ export const closingLessons: Record<string, Lesson> = {
         ],
         correctIndex: 1,
         explanation:
-          'Conditioning it was the old answer and the owner has thrown it out — "absolutely not". It is not nice, and it wastes the one thing she has just handed you, which is time. So you say yes, you start the eye, and while your hands are on her face you ask her honestly what the problem is and give her back the two yeses. "A bit too expensive?" is where the voucher comes out — before she has seen the second eye at all.',
+          'Conditioning it was the old answer and the owner has thrown it out — "absolutely not". It is not nice, and it wastes the one thing she has just handed you, which is time. The price is already out, so now there is something to close. You say yes, you start the eye, and while your hands are on her face you ask her honestly what the problem is and give her back the two yeses. "A bit too expensive?" is where the voucher comes out — before she has seen the second eye at all. If she asks before the price, it is "not yet".',
         explanationEs:
-          'Condicionarlo era la respuesta vieja y el jefe la ha tirado a la basura — "en absoluto". No es agradable, y encima desperdicia lo único que ella acaba de regalarte, que es tiempo. Así que le dices que sí, le empiezas el ojo, y con las manos en su cara le preguntas honestamente cuál es el problema y le devuelves los dos síes. "¿Un poco caro?" es donde sale el cupón — antes de que haya visto el segundo ojo siquiera.',
+          'Condicionarlo era la respuesta vieja y el jefe la ha tirado a la basura — "en absoluto". No es agradable, y encima desperdicia lo único que ella acaba de regalarte, que es tiempo. El precio ya está dicho, así que ahora sí hay algo que cerrar. Le dices que sí, le empiezas el ojo, y con las manos en su cara le preguntas honestamente cuál es el problema y le devuelves los dos síes. "¿Un poco caro?" es donde sale el cupón — antes de que haya visto el segundo ojo siquiera. Si te lo pide antes del precio, es "todavía no".',
       },
     ],
   },
@@ -1177,8 +1177,8 @@ export const closingLessons: Record<string, Lesson> = {
       },
       {
         type: 'tip',
-        text: `What is NOT on that list any more: putting a price on it. "If you buy it, I'll do the other one" was taught in this app for a long time and the owner has thrown it out — "absolutely not". It is not nice, and it trades away the one thing the second eye is actually for. If she asks for it before she has bought, that is not a negotiation, it is her handing you more time: say yes, start the eye, and close inside it.`,
-        textEs: `Lo que ya NO está en esa lista: ponerle precio. "Si te lo llevas, te hago el otro" se enseñó en esta app durante mucho tiempo y el jefe lo ha tirado a la basura — "en absoluto". No es agradable, y encima regala lo único para lo que sirve de verdad el segundo ojo. Si te lo pide antes de comprar, eso no es una negociación, es que te está dando más tiempo: le dices que sí, le empiezas el ojo y cierras ahí dentro.`,
+        text: `What is NOT on that list any more: putting a price on it. "If you buy it, I'll do the other one" was taught in this app for a long time and the owner has thrown it out — "absolutely not". It is not nice, and it trades away the one thing the second eye is actually for. If she asks for it once she has heard the price, that is not a negotiation, it is her handing you more time: say yes, start the eye, and close inside it. If she asks before the price, hold it: "Not yet. Which side is winning?" — and give her the number.`,
+        textEs: `Lo que ya NO está en esa lista: ponerle precio. "Si te lo llevas, te hago el otro" se enseñó en esta app durante mucho tiempo y el jefe lo ha tirado a la basura — "en absoluto". No es agradable, y encima regala lo único para lo que sirve de verdad el segundo ojo. Si te lo pide cuando ya ha oído el precio, eso no es una negociación, es que te está dando más tiempo: le dices que sí, le empiezas el ojo y cierras ahí dentro. Si te lo pide antes del precio, te lo guardas: "Todavía no. ¿Qué lado va ganando?" — y le das el número.`,
       },
 
       {

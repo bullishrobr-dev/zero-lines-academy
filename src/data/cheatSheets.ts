@@ -934,8 +934,10 @@ export const SCRIPTS: ScriptCard[] = [
      *    them attach longer and have a little bit more time to convince them to
      *    buy."
      *
-     * So asking for it is not a problem to be deflected, it is a customer
-     * volunteering to stay in the chair. You say yes and you spend the time.
+     * And when she asks for it herself, he was asked again in December 2026:
+     * "Hold it until the price." Before a number there is nothing to close, so
+     * the eye would be spent on nothing. After it, she is volunteering to stay
+     * in the chair, and you say yes and spend the time.
      */
     id: 'c-second-eye-asked',
     category: 'closing',
@@ -943,8 +945,8 @@ export const SCRIPTS: ScriptCard[] = [
     answers: 'think',
     title: 'She asks for the other eye BEFORE buying',
     titleEs: 'Te pide el otro ojo ANTES de comprar',
-    text: `Never trade it: do not say "if you buy it I'll do the other one", because that is a bargain and a bargain tells her the demo is finished. She has just asked to sit there longer — take it. "Of course, let me do it." [Start it.] Then work, exactly as you would at {currency}${SYR_NO_GIFT.price}: hands busy, "can I ask you honestly, what's the problem? You told me you like it, you told me you would use it." The voucher comes out while she still cannot see the result, and the mirror comes last.`,
-    textEs: `No lo negocies nunca: no le digas "si te lo llevas te hago el otro", porque eso es un trato y un trato le dice que la demo se ha acabado. Acaba de pedirte seguir ah\u00ed sentada \u2014 aprov\u00e9chalo. "Claro, te lo hago." [Empieza.] Y trabajas igual que a {currency}${SYR_NO_GIFT.price}: manos ocupadas, "\u00bfte puedo preguntar honestamente cu\u00e1l es el problema? Me has dicho que te gusta, me has dicho que lo usar\u00edas." El cup\u00f3n sale mientras todav\u00eda no se ve el resultado, y el espejo va el \u00faltimo.`,
+    text: `NO PRICE YET? Hold it. "Not yet. Look at this one, now look at that one. Which side is winning?" [Let her answer, and go straight to the price.] SHE HAS HEARD THE PRICE? Now take it. "Of course, let me do it." [Start it.] Hands busy, and you keep closing: "Can I ask you honestly, what's the problem? You told me you like it, you told me you would use it." The voucher comes out while she still cannot see the result, and the mirror comes last. Either way, never trade it: do not say "if you buy it I'll do the other one".`,
+    textEs: `¿AÚN SIN PRECIO? Te lo guardas. "Todavía no. Mira este, y ahora mira ese. ¿Qué lado va ganando?" [Deja que te conteste, y directo al precio.] ¿YA HA OÍDO EL PRECIO? Ahora sí. "Claro, te lo hago." [Empieza.] Manos ocupadas, y sigues cerrando: "¿Te puedo preguntar honestamente cuál es el problema? Me has dicho que te gusta, me has dicho que lo usarías." El cupón sale mientras todavía no ve el resultado, y el espejo va el último. En los dos casos, no lo negocies nunca: no le digas "si te lo llevas te hago el otro".`,
   },
   /*
    * Verdict 8, and it is the end of the seller's job rather than the start of a

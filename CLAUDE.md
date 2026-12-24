@@ -166,7 +166,7 @@ close:
 > "I never do the other eye. Sometimes, within the speech, I say to do the
 > other eye in order to close."
 
-Read "never" there as never *for free* and never *on request*. The full
+Read "never" there as never *for free*, and never *before she has heard a price*. The full
 sequence is set out under **Never condition it** below, and it is the part of
 this section that actually gets used: the eye is not the reward for buying, it
 is the thing that keeps her in the chair long enough to buy.
@@ -220,6 +220,12 @@ thing that justifies it.
 
 The rest of it:
 
+- **She asks for it herself.** Asked in December 2026, the owner said: "Hold it
+  until the price." So it depends on one thing, whether she has heard a number:
+  - **No price yet: hold it.** *"Not yet. Look at this one, now look at that one.
+    Which side is winning?"* Then the price. There is nothing to close yet, and
+    the eye would be spent on nothing.
+  - **She has heard the price: say yes** and close inside it, steps 4 to 8.
 - **She pays for it, she gets it done.** No argument, no theatre.
 - **She has been abandoned** — the husband and the friends have gone, she has
   nobody with her. That is exception 3 under THE RULE above, and it is the one

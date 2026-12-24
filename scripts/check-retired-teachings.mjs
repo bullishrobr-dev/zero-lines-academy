@@ -140,8 +140,9 @@ const RETIRED = [
 
        The second eye is not the reward for buying, it is the instrument that
        keeps her in the chair long enough TO buy. A bargain tells her the demo
-       is finished; a customer who asks for it has volunteered to stay, and you
-       take the time and keep closing through it.
+       is finished. If she asks for it before she has heard a price, you hold it
+       ("not yet, which side is winning?"). After the price she has volunteered
+       to stay, and you take the time and keep closing through it.
 
        The full order is in CLAUDE.md under "The second eye is a closing
        device", and the thing that is easy to get wrong is inside it: the
@@ -160,10 +161,10 @@ const RETIRED = [
     allowWhen:
       /\b(?:never|nunca|jam[aá]s|do not|don'?t|not on that list|no longer|any ?more|ya no|used to|was taught|se ense[nñ][oó]|thrown it out|lo ha tirado|retired|retirad|instead|en lugar|no (?:le )?(?:condiciones|negocies))\b/i,
     replacement:
-      'Never trade it. She asked to stay in the chair — take the time and keep\n' +
-      '    closing through it: the honest question, the two yeses she already\n' +
-      '    gave you, then the voucher while she still cannot see the result. The\n' +
-      '    mirror comes last, after the price, never before it.',
+      'Never trade it. No price yet: "not yet, which side is winning?" After\n' +
+      '    the price: say yes and keep closing through it. The honest question,\n' +
+      '    the two yeses she already gave you, then the voucher while she still\n' +
+      '    cannot see the result. The mirror comes last, never before the price.',
   },
   {
     name: 'the 45-degree angle',
