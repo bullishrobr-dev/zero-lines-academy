@@ -13,8 +13,7 @@
 // collision left it stuck at its exit opacity.
 // ─────────────────────────────────────────────────────────────────────────────
 
-import { useState, useRef, useCallback, useEffect } from 'react';
-import { useNavigate, useLocation as useRouterLocation } from 'react-router-dom';
+import { useState, useRef, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { Eye, EyeOff, ArrowRight, Loader2, AlertCircle } from 'lucide-react';
 import { useAuthContext } from '../contexts/AuthContext';
@@ -61,9 +60,7 @@ const COPY = {
 } as const;
 
 export default function AuthPage() {
-  const navigate = useNavigate();
-  const routerLocation = useRouterLocation();
-  const { login, isAuthenticated } = useAuthContext();
+  const { login } = useAuthContext();
   const { language, setLanguage } = useLanguage();
   const c = COPY[language === 'es' ? 'es' : 'en'];
 
@@ -73,13 +70,6 @@ export default function AuthPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const usernameRef = useRef<HTMLInputElement>(null);
-
-  // Where RequireAuth wanted to send them before it redirected here.
-  const from = (routerLocation.state as { from?: string } | null)?.from ?? '/home';
-
-  useEffect(() => {
-    if (isAuthenticated) navigate(from, { replace: true });
-  }, [isAuthenticated, navigate, from]);
 
   const handleSubmit = useCallback(
     async (e: React.FormEvent) => {
@@ -97,10 +87,12 @@ export default function AuthPage() {
       const result = await login(username, password);
       setBusy(false);
 
-      if (result.success) navigate(from, { replace: true });
-      else setError(result.error || c.missing);
+      /* Getting in is AuthRoute's to act on (App.tsx), and only AuthRoute's. This
+         page used to send them on as well, twice, and the late one could pull
+         somebody back to Home from a screen they had already opened. */
+      if (!result.success) setError(result.error || c.missing);
     },
-    [busy, username, password, login, navigate, from, c.missing]
+    [busy, username, password, login, c.missing]
   );
 
   return (
