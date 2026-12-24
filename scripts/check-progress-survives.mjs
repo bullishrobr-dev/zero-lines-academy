@@ -26,7 +26,7 @@ class FakeStorage {
   constructor() { this.m = new Map(); this.quota = Infinity; }
   getItem(k) { return this.m.has(k) ? this.m.get(k) : null; }
   setItem(k, v) {
-    const size = [...this.m.entries()].reduce((n, [a, b]) => n + a.length + b.length, 0);
+    const size = [...this.m.entries()].reduce((n, [a, b]) => n + (a === k ? 0 : a.length + b.length), 0);
     if (size + k.length + String(v).length > this.quota) throw new Error('QuotaExceededError');
     this.m.set(k, String(v));
   }
@@ -124,6 +124,27 @@ V.claimDeviceFor('ana'); write(ana);
 phone().quota = [...phone().m.entries()].reduce((n, [a, b]) => n + a.length + b.length, 0) + 10;
 V.releaseDeviceFrom('ana');
 expectLive(ana, 'sign-out on a full phone');
+
+// 6a. A phone with room for one copy and not for two. The next seller still starts
+//     clean, and nobody loses a thing on the way in or on the way out. It used to
+//     leave ana's journal on ben's screen until there was room again.
+const used = () => [...phone().m.entries()].reduce((n, [a, b]) => n + a.length + b.length, 0);
+for (const spare of [60, 150, 400]) {
+  fresh();
+  const long = { ...ana, zl_street_tracker: JSON.stringify(Array.from({ length: 200 }, (_, i) => ({ id: `ana-${i}`, note: 'she said "no" \\ twice' }))) };
+  V.claimDeviceFor('ana'); write(long);
+  phone().quota = used() + spare;
+  V.releaseDeviceFrom('ana');
+  expectNoneOf(long, `ana signs out with ${spare} characters of room`);
+  V.claimDeviceFor('ben');
+  phone().setItem('zl_xp', '40');
+  V.releaseDeviceFrom('ben');
+  V.claimDeviceFor('ana');
+  expectLive(long, `ana comes back with ${spare} characters of room`);
+  V.releaseDeviceFrom('ana');
+  V.claimDeviceFor('ben');
+  expectLive({ zl_xp: '40' }, `ben comes back with ${spare} characters of room`);
+}
 
 // 6b. The label on the phone names somebody else, because an old version let this
 //     seller in without changing it. What is live is still theirs. Moving it

@@ -112,13 +112,58 @@ function store(): Storage | null {
   }
 }
 
+/* A vault written on a full phone. JSON inside JSON doubles every quote, which can
+   make the copy a quarter bigger than what it is a copy of. Laid end to end it is
+   the same size. JSON never holds a raw NUL, so it is safe to split on. */
+const TIGHT = '\u0000';
+
 function readVault(userId: string): Snapshot {
   try {
     const raw = store()?.getItem(VAULT_PREFIX + userId);
+    if (raw?.startsWith(TIGHT)) {
+      const parts = raw.slice(1).split(TIGHT);
+      const out: Snapshot = {};
+      for (let i = 0; i + 1 < parts.length; i += 2) out[parts[i]] = parts[i + 1];
+      return out;
+    }
     const parsed = raw ? JSON.parse(raw) : null;
     return parsed && typeof parsed === 'object' ? (parsed as Snapshot) : {};
   } catch {
     return {};
+  }
+}
+
+/** Throws when the phone has no room for it either way. */
+function writeVault(userId: string, snapshot: Snapshot): void {
+  const s = store();
+  if (!s) throw new Error('no storage');
+  try {
+    s.setItem(VAULT_PREFIX + userId, JSON.stringify(snapshot));
+  } catch (noRoom) {
+    const parts = Object.entries(snapshot).flat();
+    if (parts.some((part) => part.includes(TIGHT))) throw noRoom;
+    s.setItem(VAULT_PREFIX + userId, TIGHT + parts.join(TIGHT));
+  }
+}
+
+/**
+ * Moving progress in or out of a vault needs room for two copies of it, and a full
+ * phone has room for one. So `change` may take the first copy away before it writes
+ * the second. If it throws, everything goes back exactly as it was, which fitted.
+ * Nothing else in the app can run in between.
+ */
+function orPutBack(userId: string, change: () => void): boolean {
+  const s = store();
+  if (!s) return false;
+  const keys = [VAULT_PREFIX + userId, ...PER_USER_KEYS];
+  const before = keys.map((k) => [k, s.getItem(k)] as const);
+  try {
+    change();
+    return true;
+  } catch {
+    for (const k of keys) s.removeItem(k);
+    for (const [k, v] of before) if (v !== null) s.setItem(k, v);
+    return false;
   }
 }
 
@@ -169,7 +214,7 @@ export function deleteJournal(userId: string): void {
       s.removeItem(key);
       delete vault[key];
     }
-    if (s.getItem(VAULT_PREFIX + userId)) s.setItem(VAULT_PREFIX + userId, JSON.stringify(vault));
+    if (s.getItem(VAULT_PREFIX + userId)) writeVault(userId, vault);
   } catch {
     /* blocked storage: there was no journal to delete */
   }
@@ -179,8 +224,9 @@ export function deleteJournal(userId: string): void {
  * Move the live keys into `userId`'s vault on this phone.
  *
  * The vault write happens FIRST and the live keys are only removed if it
- * succeeded. A full phone that cannot take the vault keeps the live keys —
- * the next seller would see them, which is a smaller harm than a delete.
+ * succeeded. A phone with no room for both swaps them instead. Only one that is
+ * full to the last hundred characters keeps the live keys: the next seller would
+ * see them, which is a smaller harm than a delete.
  */
 export function stashFor(userId: string): boolean {
   const s = store();
@@ -190,9 +236,12 @@ export function stashFor(userId: string): boolean {
   const merged = readVault(userId);
   for (const [k, v] of Object.entries(live)) merged[k] = k in merged ? fuller(k, v, merged[k]) : v;
   try {
-    s.setItem(VAULT_PREFIX + userId, JSON.stringify(merged));
+    writeVault(userId, merged);
   } catch {
-    return false; // could not put it away safely, so do not take it out
+    return orPutBack(userId, () => {
+      clearPerUserState();
+      writeVault(userId, merged);
+    });
   }
   clearPerUserState();
   return true;
@@ -232,7 +281,7 @@ export function leaveInVault(userId: string, snapshot: Snapshot): void {
   const vault = readVault(userId);
   for (const [k, v] of Object.entries(snapshot)) vault[k] = k in vault ? fuller(k, v, vault[k]) : v;
   try {
-    store()?.setItem(VAULT_PREFIX + userId, JSON.stringify(vault));
+    writeVault(userId, vault);
   } catch {
     /* no room: it is still in the backup */
   }
@@ -242,14 +291,20 @@ export function leaveInVault(userId: string, snapshot: Snapshot): void {
 export function restoreFor(userId: string): void {
   const vault = readVault(userId);
   if (Object.keys(vault).length === 0) return;
-  // Only drop the vault once all of it is live again. A partial restore (quota)
-  // keeps it, so nothing is ever lost in between.
-  if (!mergeIn(vault)) return;
-  try {
-    store()?.removeItem(VAULT_PREFIX + userId);
-  } catch {
-    /* harmless — it is restored, the copy just lingers */
-  }
+  const drop = () => {
+    try {
+      store()?.removeItem(VAULT_PREFIX + userId);
+    } catch {
+      /* harmless — it is restored, the copy just lingers */
+    }
+  };
+  // Only drop the vault once all of it is live again. With no room for both, it is
+  // swapped, and if even that does not fit the vault stays where it was.
+  if (mergeIn(vault)) return drop();
+  orPutBack(userId, () => {
+    drop();
+    if (!mergeIn(vault)) throw new Error('no room');
+  });
 }
 
 /** Whose the live keys are. '' = nobody's, signed out cleanly. */

@@ -489,6 +489,9 @@ the `device_backups` table so a new phone or a reinstall gets them back.
   version of this code handed a journal to the wrong person because of it.
 - Anything that comes back from the server late checks `deviceOwner()` before it
   is written. The phone may have changed hands while it was on its way.
+- **A full phone still keeps two sellers apart.** Putting one away used to need room
+  for two copies, and with room for one the next seller got the last one's journal.
+  `writeVault()` and `orPutBack()` swap them instead. Go through those two.
 - `check-progress-survives.mjs` fails the build on an unregistered key, a direct
   delete of a progress key, `localStorage.clear()`, or a sign-out that wipes.
 

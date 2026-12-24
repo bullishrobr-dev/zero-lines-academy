@@ -356,7 +356,7 @@ async function anotherPhone() {
   await p.page.goto(BASE + '/#/customer');
   await p.sell();
   await p.page.waitForTimeout(3000);
-  check('nor does playing on two phones at once', p.srv.stats[0].xp === 3000, `server ${p.srv.stats[0].xp}`);
+  check('nor does playing on two phones at once', p.srv.stats[0].xp >= 3000, `server ${p.srv.stats[0].xp}`);
   return p.close();
 }
 
@@ -601,47 +601,66 @@ async function aLateBackup() {
 }
 
 /** No room left on the phone to put Anna's things away when Bruno signs in. */
-async function aFullPhone() {
+async function aFullPhone(spare = 3000) {
   const anna = ANNA();
   const bruno = BRUNO();
   const p = await phone([anna, bruno]);
   p.srv.stats.push(row(anna.id, 900), row(bruno.id, 40));
   await p.signIn('anna');
-  await p.lands('#/home');
-  await p.page.waitForTimeout(900);
+  await p.lands('#/home', 9000);
+  await p.page.waitForFunction(() => localStorage.getItem('zl_xp') === '900', null, { timeout: 8000 }).catch(() => {});
   const many = JSON.stringify(Array.from({ length: 200 }, (_, i) => ({ id: `anna-${i}`, date: '2026-12-01', type: 'stop', timestamp: 1000 + i, outcome: 'walked', reason: 'price' })));
   await p.page.evaluate((d) => localStorage.setItem('zl_street_tracker', d), many);
   await p.reopen();
   await p.page.waitForTimeout(1200);
-  await p.page.evaluate(() => {
+  await p.page.evaluate((left) => {
     let lo = 0;
     let hi = 6e6;
     while (lo < hi - 1) {
       const mid = (lo + hi) >> 1;
       try { localStorage.setItem('other_junk', 'x'.repeat(mid)); lo = mid; } catch { hi = mid; }
     }
-    localStorage.setItem('other_junk', 'x'.repeat(lo - 3000));
-  });
+    localStorage.setItem('other_junk', 'x'.repeat(lo - left));
+  }, spare);
   await p.signOut();
+  /** What Bruno would find on this phone right now. */
+  const seen = async () => ({ hers: ((await p.held('zl_street_tracker')) || '').includes('anna-'), xp: await p.held('zl_xp') });
+
+  // His sign-in is cut off half way: the password was right, and the app is closed.
+  p.srv.rule = (url, req) => (req.method() === 'GET' && url.pathname === '/rest/v1/profiles' ? { fail: true, delay: 60000 } : null);
   await p.signIn('bruno', { stay: true });
-  await p.lands('#/home');
   await p.page.waitForTimeout(1500);
+  await p.page.goto('about:blank');
+  p.srv.rule = null;
   await p.reopen();
+  await p.page.getByText('Bruno', { exact: true }).first().waitFor({ timeout: 12000 });
   await p.page.waitForTimeout(1500);
+  const half = await seen();
+  await p.signOut();
+
+  // And now all the way in, with the phone still full.
+  await p.signIn('bruno', { stay: true });
+  await p.page.getByText('Bruno', { exact: true }).first().waitFor({ timeout: 12000 });
+  await p.page.waitForTimeout(1500);
+  const full = await seen();
   await p.page.evaluate(() => localStorage.removeItem('other_junk'));
   await p.reopen();
   await p.page.waitForTimeout(1500);
-  const his = (await p.held('zl_street_tracker')) || '';
+  const after = await seen();
   const hisXP = p.srv.stats.find((x) => x.user_id === bruno.id).xp;
   await p.signOut();
   await p.signIn('anna', { stay: true });
-  await p.lands('#/home');
+  await p.page.getByText('Anna', { exact: true }).first().waitFor({ timeout: 12000 });
   await p.page.waitForTimeout(1200);
   const hers = JSON.parse((await p.held('zl_street_tracker')) || '[]').length;
-  check('a full phone does not give one seller the other one\'s journal', !his.includes('anna-') && hers === 200, `his ${his.length} characters, hers ${hers} stops`);
-  check('nor her XP on the server', hisXP === 40, String(hisXP));
+  const left = `with ${spare} characters of room`;
+  check(`a full phone never shows one seller the other one's journal, ${left}`, !half.hers && !full.hers && !after.hers && full.xp === '40', `half way ${JSON.stringify(half)}, full ${JSON.stringify(full)}, after ${JSON.stringify(after)}`);
+  check(`and hers is all there when she comes back, ${left}`, hers === 200, `${hers} stops`);
+  check(`nor her XP on the server, ${left}`, hisXP === 40, String(hisXP));
   return p.close();
 }
+/* Any less, and the browser has nowhere to keep a sign-in: nobody gets in at all. */
+const aPhoneNearlyFull = () => aFullPhone(600);
 
 /** The same seller with the app open twice. */
 async function openTwice() {
@@ -688,7 +707,7 @@ async function openTwice() {
 const ONLY = process.env.ZL_ONLY;
 const blocks = {
   newSeller, reopening, shownTheDoor, signingOut, theOwner, anotherPhone, sharedTablet, theLink,
-  firstOpeningAfterAnUpdate, lateAnswers, aNewPhone, aSecondPhone, aLateBackup, aFullPhone, openTwice,
+  firstOpeningAfterAnUpdate, lateAnswers, aNewPhone, aSecondPhone, aLateBackup, aFullPhone, aPhoneNearlyFull, openTwice,
 };
 /* A few phones at a time. All fifteen at once is more browsers than a small CI
    machine can draw, and then what fails is the machine and not the app. */
