@@ -16,6 +16,7 @@
  *   · the first opening after an update moved one seller's journal to another
  *   · a list that arrived late put one seller's lessons on the next one's account
  *   · a new phone's zeros replaced the good backup they were meant to come from
+ *   · a check-in on a second phone turned a streak of 41 into 1, everywhere
  *
  * This drives the PRODUCTION build, with every request to the database answered
  * here, inside the browser. Nothing leaves the machine: anything that is not this
@@ -543,10 +544,149 @@ async function aNewPhone() {
   return p.close();
 }
 
+/** She checks in on a phone that has not heard of her 41 days yet. */
+async function aSecondPhone() {
+  const me = SELLER();
+  const p = await phone([me]);
+  const d = new Date(Date.now() - 86_400_000);
+  const yesterday = d.toLocaleDateString('en-CA');
+  p.srv.stats.push({ ...row(me.id, 2000), current_streak: 12, best_streak: 30, last_active_date: yesterday });
+  p.srv.backups[me.id] = {
+    zl_daily_streak: JSON.stringify({ currentStreak: 41, lastCountedDate: yesterday }),
+    zl_streak: JSON.stringify({ current: 12, best: 30, lastActiveDate: yesterday }),
+  };
+  p.srv.rule = (url, req) => (req.method() === 'GET' && url.pathname === '/rest/v1/device_backups' ? { delay: 4600 } : null);
+  await p.signIn('testseller');
+  await p.lands('#/home', 9000);
+  p.srv.rule = null;
+  await p.page.goto(BASE + '/#/shift-checkin');
+  await p.page.locator('button[aria-pressed]').nth(2).click({ timeout: 8000 });
+  await p.page.getByRole('button').filter({ hasText: /start|shift|let|go/i }).last().click();
+  await p.page.waitForTimeout(500);
+  await p.online();
+  await p.page.waitForTimeout(6000);
+  const inBackup = JSON.parse(p.srv.backups[me.id].zl_daily_streak).currentStreak;
+  await p.reopen();
+  await p.page.waitForTimeout(1500);
+  const here = JSON.parse((await p.held('zl_daily_streak')) || '{}').currentStreak;
+  check('checking in on a second phone is day 42, not day 1', inBackup === 42 && here === 42, `backup ${inBackup}, phone ${here}`);
+  check('and the best streak on the shop\'s figures does not drop', p.srv.stats[0].best_streak >= 30, String(p.srv.stats[0].best_streak));
+  return p.close();
+}
+
+/** Anna's app was closed half way through signing in. Her backup arrives when Bruno has the phone. */
+async function aLateBackup() {
+  const anna = ANNA();
+  const bruno = BRUNO();
+  const p = await phone([anna, bruno]);
+  p.srv.stats.push(row(anna.id, 900), row(bruno.id, 40));
+  p.srv.backups[anna.id] = { zl_xp: '900', zl_lesson_progress: JSON.stringify({ 'stop-1': true }) };
+  p.srv.rule = (url, req) => (req.method() === 'GET' && url.pathname === '/rest/v1/profiles' ? { fail: true, delay: 60000 } : null);
+  await p.signIn('anna');
+  await p.page.waitForTimeout(1200);
+  await p.page.goto('about:blank');
+  p.srv.rule = (url, req) => {
+    if (req.method() !== 'GET' || !url.search.includes(anna.id)) return null;
+    return url.pathname === '/rest/v1/profiles' ? { delay: 6000 } : url.pathname === '/rest/v1/device_backups' ? { delay: 3500 } : null;
+  };
+  await p.reopen();
+  await p.page.locator('input').nth(1).waitFor({ timeout: 12000 });
+  await p.signIn('bruno', { stay: true });
+  await p.lands('#/home');
+  await p.page.waitForTimeout(4000);
+  check('a backup that arrives late does not land on the next seller', (await p.held('zl_xp')) === '40' && !((await p.held('zl_lesson_progress')) || '').includes('stop-1'), `xp ${await p.held('zl_xp')}`);
+  return p.close();
+}
+
+/** No room left on the phone to put Anna's things away when Bruno signs in. */
+async function aFullPhone() {
+  const anna = ANNA();
+  const bruno = BRUNO();
+  const p = await phone([anna, bruno]);
+  p.srv.stats.push(row(anna.id, 900), row(bruno.id, 40));
+  await p.signIn('anna');
+  await p.lands('#/home');
+  await p.page.waitForTimeout(900);
+  const many = JSON.stringify(Array.from({ length: 200 }, (_, i) => ({ id: `anna-${i}`, date: '2026-12-01', type: 'stop', timestamp: 1000 + i, outcome: 'walked', reason: 'price' })));
+  await p.page.evaluate((d) => localStorage.setItem('zl_street_tracker', d), many);
+  await p.reopen();
+  await p.page.waitForTimeout(1200);
+  await p.page.evaluate(() => {
+    let lo = 0;
+    let hi = 6e6;
+    while (lo < hi - 1) {
+      const mid = (lo + hi) >> 1;
+      try { localStorage.setItem('other_junk', 'x'.repeat(mid)); lo = mid; } catch { hi = mid; }
+    }
+    localStorage.setItem('other_junk', 'x'.repeat(lo - 3000));
+  });
+  await p.signOut();
+  await p.signIn('bruno', { stay: true });
+  await p.lands('#/home');
+  await p.page.waitForTimeout(1500);
+  await p.reopen();
+  await p.page.waitForTimeout(1500);
+  await p.page.evaluate(() => localStorage.removeItem('other_junk'));
+  await p.reopen();
+  await p.page.waitForTimeout(1500);
+  const his = (await p.held('zl_street_tracker')) || '';
+  const hisXP = p.srv.stats.find((x) => x.user_id === bruno.id).xp;
+  await p.signOut();
+  await p.signIn('anna', { stay: true });
+  await p.lands('#/home');
+  await p.page.waitForTimeout(1200);
+  const hers = JSON.parse((await p.held('zl_street_tracker')) || '[]').length;
+  check('a full phone does not give one seller the other one\'s journal', !his.includes('anna-') && hers === 200, `his ${his.length} characters, hers ${hers} stops`);
+  check('nor her XP on the server', hisXP === 40, String(hisXP));
+  return p.close();
+}
+
+/** The same seller with the app open twice. */
+async function openTwice() {
+  const p = await phone([ANNA()]);
+  await p.signIn('anna');
+  await p.lands('#/home');
+  await p.page.waitForTimeout(900);
+  await p.page.goto(BASE + '/#/street-tracker');
+  const other = await p.ctx.newPage();
+  await other.goto(BASE + '/#/street-tracker');
+  await other.waitForTimeout(1500);
+  const stop = async (page) => {
+    await page.getByRole('button').filter({ hasText: /^Stop/i }).first().click({ timeout: 5000 });
+    await page.waitForTimeout(300);
+  };
+  await stop(p.page);
+  await stop(p.page);
+  await stop(p.page);
+  await stop(other);
+  const n = async () => JSON.parse((await p.held('zl_street_tracker')) || '[]').length;
+  check('with the app open twice, every stop is kept', (await n()) === 4, `${await n()} of 4`);
+  // More than once, because what went wrong here was a race between the two.
+  const after = [];
+  for (let i = 0; i < 4; i++) {
+    await p.signOut();
+    await p.page.waitForTimeout(400);
+    await p.signIn('anna', { stay: true });
+    await p.lands('#/home');
+    await p.page.waitForTimeout(1000);
+    after.push(await n());
+  }
+  await other.goto(BASE + '/#/street-tracker');
+  await other.waitForTimeout(800);
+  check('nor does signing out and in again empty it', after.every((x) => x === 4), after.join(' '));
+  await p.page.goto(BASE + '/#/settings');
+  await p.page.getByRole('button', { name: /delete my journal/i }).click({ timeout: 8000 });
+  await p.page.getByRole('button', { name: /^delete it$/i }).click({ timeout: 8000 });
+  await p.page.waitForTimeout(1500);
+  await stop(other);
+  check('and a deleted journal does not come back from the other one', (await n()) === 1, `${await n()} left`);
+  return p.close();
+}
+
 const ONLY = process.env.ZL_ONLY;
 const blocks = {
   newSeller, reopening, shownTheDoor, signingOut, theOwner, anotherPhone, sharedTablet, theLink,
-  firstOpeningAfterAnUpdate, lateAnswers, aNewPhone,
+  firstOpeningAfterAnUpdate, lateAnswers, aNewPhone, aSecondPhone, aLateBackup, aFullPhone, openTwice,
 };
 const outside = (await Promise.all(Object.entries(blocks).filter(([k]) => !ONLY || ONLY === k).map(([k, f]) => f().catch((e) => { check(k, false, e.message.split('\n').slice(0, 4).join(' | ')); return []; })))).flat();
 check('nothing was sent anywhere real', !outside.length, [...new Set(outside)].join(', '));

@@ -23,7 +23,7 @@ import { useEffect } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isDatabaseConfigured } from '@/backend/mockBackend';
 import * as db from '@/backend/db';
-import { BACKUP_KEYS, collect, leaveInVault, mergeIn, type Snapshot } from '@/utils/deviceVault';
+import { BACKUP_KEYS, collect, deviceOwner, leaveInVault, mergeIn, type Snapshot } from '@/utils/deviceVault';
 import { fuller } from '@/utils/fuller';
 
 /** How often a signed-in phone checks whether there is anything new to back up. */
@@ -73,7 +73,8 @@ export async function restoreFromCloud(userId: string): Promise<void> {
   if (!isDatabaseConfigured || !userId) return;
   try {
     const server = await withTimeout(db.pullDeviceBackup(userId), RESTORE_TIMEOUT_MS);
-    if (server) mergeIn(server, BACKUP_KEYS);
+    // The phone may have changed hands while it was on its way.
+    if (server && (deviceOwner() ?? userId) === userId) mergeIn(server, BACKUP_KEYS);
   } catch {
     /* backUpNow asks again in a few seconds */
   }

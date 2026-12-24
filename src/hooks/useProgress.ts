@@ -51,7 +51,7 @@ import { useAuthContext } from '@/contexts/AuthContext';
 import { isDatabaseConfigured } from '@/backend/mockBackend';
 import * as db from '@/backend/db';
 import { isStillRunning } from '../utils/streak';
-import { deviceOwner } from '../utils/deviceVault';
+import { deviceOwner, isSomebodyElses } from '../utils/deviceVault';
 
 // ── localStorage keys ──
 const LS_LESSON_PROGRESS = 'zl_lesson_progress';
@@ -452,7 +452,7 @@ function useProgressState(): UseProgressReturn {
   const [heardFromServer, setHeardFromServer] = useState(false);
 
   const pushStatsToServer = useCallback(() => {
-    if (!syncing || !pulledRef.current) return;
+    if (!syncing || !pulledRef.current || isSomebodyElses(userId)) return;
     const device = readDeviceStats();
     // The only thing that lowers this device's XP is a local reset, and that
     // must never take the earned total off the server with it.
@@ -500,7 +500,7 @@ function useProgressState(): UseProgressReturn {
     if (!server) return; // offline — the next screen retries via the mount pull
     // They signed out while it was on its way, and this list is not for whoever
     // has the phone now. It once put one seller's lessons on the next one's account.
-    if (deviceOwner() !== userId) return;
+    if ((deviceOwner() ?? userId) !== userId) return;
 
     const device: DeviceRecords = {
       lessonProgress: loadJSON<Record<string, boolean>>(LS_LESSON_PROGRESS, {}),
@@ -543,7 +543,7 @@ function useProgressState(): UseProgressReturn {
     };
     db.pullStats(userId)
       .then((server) => {
-        if (cancelled) return;
+        if (cancelled || isSomebodyElses(userId)) return;
         pulledRef.current = true;
         setHeardFromServer(true);
         const device = readDeviceStats();

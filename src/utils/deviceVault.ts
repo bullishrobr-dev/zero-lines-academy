@@ -261,6 +261,15 @@ export function deviceOwner(): string | null {
   }
 }
 
+/**
+ * What is live is another seller's. It happens when the phone was too full to put
+ * theirs away: whoever is on the screen now must not send it up as their own.
+ */
+export function isSomebodyElses(userId: string): boolean {
+  const owner = deviceOwner();
+  return Boolean(owner) && owner !== userId;
+}
+
 function setOwner(userId: string): void {
   try {
     store()?.setItem(LS_LAST_USER, userId);

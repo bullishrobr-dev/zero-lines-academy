@@ -8,17 +8,18 @@
  * it gates nudges on `openEncounter`, so it could not tell that the seller had
  * a customer in the chair, which is the exact moment a buzz costs a sale.
  *
- * The sharper edge was the persistence. Every copy runs
+ * The sharper edge was the persistence. Every copy ran
  * `useEffect(() => saveSessions(sessions), [sessions])`. A long-lived copy that
  * only ever READ was one line away from writing its stale snapshot back over a
- * full day of logged sales. Nothing reconciles copies — there is no storage
- * event for same-document writes — so the newest write simply wins.
+ * full day of logged sales. There is no storage event for same-document writes,
+ * so within one page there is one provider; a second tab is followed below.
  * ─────────────────────────────────────────────────────────────────────────── */
 import {
   useState,
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useContext,
   createContext,
   createElement,
@@ -120,13 +121,42 @@ function useStreetTrackerState() {
   const userId = user?.id ?? '';
   const syncing = isDatabaseConfigured && userId !== '';
 
+  /*
+   * Only what changed HERE is written. Saving whatever is in memory, on opening or
+   * after hearing from another tab, is how a tab that had nothing to say wrote an
+   * empty journal over the one that had just come back from the vault.
+   */
+  const storedSessions = useRef(sessions);
+  const storedAwards = useRef(xpAwards);
+
   useEffect(() => {
+    if (sessions === storedSessions.current) return;
+    storedSessions.current = sessions;
     saveSessions(sessions);
   }, [sessions]);
 
   useEffect(() => {
+    if (xpAwards === storedAwards.current) return;
+    storedAwards.current = xpAwards;
     saveXPAwards(xpAwards);
   }, [xpAwards]);
+
+  /* The app open twice: take the other tab's journal, or the next tap here writes
+     this tab's older one over it. */
+  useEffect(() => {
+    const follow = (e: StorageEvent) => {
+      if (e.key === STORAGE_KEY) {
+        storedSessions.current = loadSessions();
+        setSessions(storedSessions.current);
+      }
+      if (e.key === XP_LOG_KEY) {
+        storedAwards.current = loadXPAwards();
+        setXpAwards(storedAwards.current);
+      }
+    };
+    window.addEventListener('storage', follow);
+    return () => window.removeEventListener('storage', follow);
+  }, []);
 
   const logActivity = useCallback(
     (

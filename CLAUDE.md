@@ -474,6 +474,9 @@ the `device_backups` table so a new phone or a reinstall gets them back.
   `src/utils/fuller.ts`, and the vault, the restore and the backup all go through
   it. A new phone writes a streak of 0 the moment it opens, and that 0 used to
   replace a streak of 41 in the backup. A new key in `BACKUP_KEYS` needs a line there.
+  A streak is joined, not picked: the first check-in on a second phone is day 42.
+- **Only what changed here is written.** A screen that saves whatever it holds, on
+  opening or after hearing from another tab, wrote an empty journal over a full one.
 - **Opening the app never moves anybody's progress.** `keepDeviceFor()` only adds.
   Moving (`claimDeviceFor`, `releaseDeviceFrom`) belongs to signing in and out.
   Build 64 could leave one seller's work under another's name, and the first

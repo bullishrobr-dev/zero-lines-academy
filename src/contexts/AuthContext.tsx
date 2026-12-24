@@ -53,7 +53,11 @@ const AuthContext = createContext<AuthContextType | null>(null);
 function openAs(): SafeUser | null {
   const known = backend.getCurrentUser();
   const id = known?.id ?? (backend.isDatabaseConfigured ? db.lastOneIn() : null);
-  if (id) keepDeviceFor(id);
+  /* They are written down, so this is not a label an old version got wrong: what is
+     live is somebody else's, and the phone was too full to put it away. Try again. */
+  const owner = deviceOwner();
+  if (known && backend.isDatabaseConfigured && owner && owner !== known.id) claimDeviceFor(known.id);
+  else if (id) keepDeviceFor(id);
   return known;
 }
 
