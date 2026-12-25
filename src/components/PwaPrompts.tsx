@@ -103,16 +103,24 @@ export default function PwaPrompts() {
     navigator.serviceWorker.addEventListener('controllerchange', onControllerChange);
 
     let cancelled = false;
+    /* The daily reminder may let the new one in without the banner (see
+       utils/reminder.ts), and then there is nothing left to refresh. */
+    const offer = (sw: ServiceWorker) => {
+      setWaiting(sw);
+      sw.addEventListener('statechange', () => {
+        if (sw.state === 'activated' && !updating.current) setWaiting(null);
+      });
+    };
     navigator.serviceWorker
       .getRegistration()
       .then((reg) => {
         if (!reg || cancelled) return;
-        if (reg.waiting && navigator.serviceWorker.controller) setWaiting(reg.waiting);
+        if (reg.waiting && navigator.serviceWorker.controller) offer(reg.waiting);
         reg.addEventListener('updatefound', () => {
           const nw = reg.installing;
           if (!nw) return;
           nw.addEventListener('statechange', () => {
-            if (nw.state === 'installed' && navigator.serviceWorker.controller) setWaiting(nw);
+            if (nw.state === 'installed' && navigator.serviceWorker.controller) offer(nw);
           });
         });
         // Nudge the browser to check for a fresh worker now, not on its own timer.

@@ -441,6 +441,14 @@ cache, so any server that sends that header got a white screen offline. Fixed in
 December 2026 and back on CI. If it goes red, believe it.
 
 ```
+npm run test:reminder
+```
+
+The daily reminder's database rules and its sender, on an empty Postgres of its own
+(it needs one installed, any version). Run it when you touch `supabase/reminders.sql`
+or the function.
+
+```
 npm run test:guards
 ```
 
@@ -564,6 +572,30 @@ we had could see it.
 
 **A streak survives two days off** (`src/utils/streak.ts`). Sellers have days off,
 and a streak that dies on every one of them teaches people to stop caring.
+
+## The daily reminder
+
+"Carol is waiting for you", once a day, to a seller who asked for it. Offered at
+the end of Customer of the Day and nowhere else, changed in Settings.
+
+- **It never nags.** Never on a day they have already used the app on any phone, one
+  a day at most and only on the phone they used last, nothing after ten at night,
+  after three ignored in a row one a week, after eight nothing. Opening the app
+  starts it again. Those rules live in `claim_reminders()` in
+  `supabase/reminders.sql`, and `npm run test:reminder` runs that file for real.
+- **The push is empty.** `public/sw.js` writes the message from words the app left on
+  the phone (`leaveWords()` in `src/utils/reminder.ts`), so no name goes through Apple
+  or Google. It must always end in a notification: Safari takes the permission away
+  from an app that shows nothing.
+- **It follows the seller, not the phone.** The wish is `zl_reminder`, in their vault.
+  Sign out and the phone lets go of its address; sign in and it takes one again.
+- Nobody at the shop can see who has it on or when. Keep it that way.
+- The sender is `supabase/functions/daily-reminder`, called every hour by a job in the
+  database. It makes its own keys on the first run and keeps them there. They are never
+  typed, sent or committed. Until it has run once the app offers no reminder at all.
+- An iPhone only allows this from the Home Screen, so there the card says how.
+- Notifications go through `notify()` in `src/utils/notify.ts`. `new Notification()`
+  is refused on Android, and nobody noticed for months.
 
 ## The journal belongs to the seller
 

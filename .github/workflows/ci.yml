@@ -33,6 +33,11 @@ jobs:
       - name: Content rules
         run: npm run check:content
 
+      # The real SQL and the real sender, on an empty Postgres that lives for the
+      # length of the test. The runner comes with one.
+      - name: The daily reminder
+        run: npm run test:reminder
+
   # Everything above reads source files. This drives the built app in a real
   # browser, because the worst bugs this app has had were invisible to a file
   # reader: every lesson paying zero XP, the daily tick that only appeared

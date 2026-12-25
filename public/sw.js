@@ -21,8 +21,11 @@
  * Bump CACHE_VERSION on any change to this file to evict old caches.
  */
 
-const CACHE_VERSION = 'v21';
+const CACHE_VERSION = 'v22';
 const CACHE_NAME = `zero-lines-${CACHE_VERSION}`;
+
+/** What the daily reminder says, day by day. Written by src/utils/reminder.ts. */
+const REMINDER_CACHE = 'zero-lines-reminder';
 
 /**
  * Match on the address and nothing else.
@@ -259,7 +262,9 @@ self.addEventListener('activate', (event) => {
     caches
       .keys()
       .then((names) =>
-        Promise.all(names.filter((n) => n !== CACHE_NAME).map((n) => caches.delete(n)))
+        Promise.all(
+          names.filter((n) => n !== CACHE_NAME && n !== REMINDER_CACHE).map((n) => caches.delete(n))
+        )
       )
       .then(() => self.clients.claim())
   );
@@ -357,4 +362,54 @@ self.addEventListener('fetch', (event) => {
 /** Lets the app trigger an immediate update instead of waiting for a tab close. */
 self.addEventListener('message', (event) => {
   if (event.data === 'SKIP_WAITING') self.skipWaiting();
+});
+
+/**
+ * The daily reminder. The push itself is empty, so nothing about it goes through
+ * Apple or Google: what it says was left here by the app the last time it was open.
+ *
+ * It must ALWAYS end in a notification. Safari takes the permission away from an
+ * app that gets a push and shows nothing, so every way this can go wrong ends in
+ * the plain sentence and not in silence.
+ */
+async function showReminder() {
+  let isEs = /^es/i.test(self.navigator.language || '');
+  let said = null;
+  try {
+    const left = await (await (await caches.open(REMINDER_CACHE)).match('./reminder.json')).json();
+    const d = new Date();
+    const two = (n) => String(n).padStart(2, '0');
+    isEs = left.lang === 'es';
+    said = left.days[`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`];
+  } catch {
+    /* never written, or the phone cleared it */
+  }
+  await self.registration.showNotification(
+    said?.title || (isEs ? 'Tu cliente del día te está esperando' : 'Your customer of the day is waiting'),
+    {
+      body: said?.body || (isEs ? 'Cinco momentos, una oportunidad.' : 'Five moments, one go.'),
+      icon: './icon-192.png',
+      badge: './badge-96.png',
+      tag: 'zl-customer',
+      // One that is still sitting there from yesterday would be swapped in silence.
+      renotify: true,
+      data: { open: '#/customer' },
+    }
+  );
+}
+
+self.addEventListener('push', (event) => event.waitUntil(showReminder()));
+
+/** A tap opens the right screen: in the app if it is open, or by opening it. */
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const open = event.notification.data?.open;
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((windows) => {
+      const app = windows.find((w) => w.url.startsWith(self.registration.scope));
+      if (!app) return self.clients.openWindow(self.registration.scope + (open || '#/home'));
+      if (open) app.postMessage({ open });
+      return app.focus();
+    })
+  );
 });

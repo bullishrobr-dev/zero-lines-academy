@@ -19,6 +19,7 @@
     "build:test": "vite build --config vite.test.config.ts && node scripts/gen-asset-manifest.mjs dist-test && node scripts/check-test-build-offline.mjs",
     "test:smoke": "node tests/smoke.mjs",
     "test:session": "node tests/session.mjs",
+    "test:reminder": "node tests/reminder.mjs",
     "test:guards": "node tests/attack-guards.mjs"
   },
   "dependencies": {

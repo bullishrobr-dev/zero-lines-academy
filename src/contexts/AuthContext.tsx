@@ -29,6 +29,7 @@ import {
   keepDeviceFor,
   releaseDeviceFrom,
 } from '../utils/deviceVault';
+import { handBackAddress } from '../utils/reminder';
 import { backUpNow, restoreFromCloud } from '../hooks/useCloudBackup';
 
 /** The roster no longer stores passwords on the user object at all. */
@@ -207,10 +208,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (leaving) {
       // Copied before it is put away, because the backup is sent afterwards.
       const progress = collect(BACKUP_KEYS);
+      const address = handBackAddress();
       // The phone's copy goes into their own vault, so the next person on a
       // shared tablet starts clean, and nothing is deleted.
       releaseDeviceFrom(leaving);
-      if (backend.isDatabaseConfigured) db.logout((as) => backUpNow(leaving, progress, as));
+      if (backend.isDatabaseConfigured) {
+        db.logout(async (as) => {
+          await backUpNow(leaving, progress, as);
+          // This phone stops reminding them. It takes a new address next time.
+          if (address) await db.dropReminder(leaving, address, as);
+        });
+      }
       else backend.logout();
     } else {
       backend.logout();

@@ -77,6 +77,8 @@ export const PER_USER_KEYS = [
   'zl_daily_customer',
   /* Rush hour: their own best, and the lines that beat them. */
   'zl_rush',
+  /* The daily reminder: whether they want it on this phone, and when. */
+  'zl_reminder',
 ] as const;
 
 /**
@@ -94,6 +96,8 @@ const NEVER_BACKED_UP = new Set<string>([
   'zl_comeback_done',
   'zl_comeback_reps',
   'zl_location',
+  // Each phone is asked for itself: a new one has not said yes to anything.
+  'zl_reminder',
 ]);
 export const BACKUP_KEYS: readonly string[] = PER_USER_KEYS.filter((k) => !NEVER_BACKED_UP.has(k));
 

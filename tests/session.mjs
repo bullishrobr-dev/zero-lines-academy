@@ -18,6 +18,8 @@
  *   · a new phone's zeros replaced the good backup they were meant to come from
  *   · a check-in on a second phone turned a streak of 41 into 1, everywhere
  *
+ * And the daily reminder, which has to follow the seller and not the phone.
+ *
  * This drives the PRODUCTION build, with every request to the database answered
  * here, inside the browser. Nothing leaves the machine: anything that is not this
  * page or the pretend server is refused, and the run fails if one was tried.
@@ -37,10 +39,14 @@ const DB = readFileSync(join(ROOT, 'src/backend/supabaseClient.ts'), 'utf8').mat
 const SESSION_KEY = `sb-${new URL(DB).hostname.split('.')[0]}-auth-token`;
 
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+/** The background worker one phone gets instead of the one in the build. By cookie,
+    because the other phones in here are at it at the same time. */
+let oneWorker = null;
 const server = createServer(async (req, res) => {
   const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
   try {
-    const body = await readFile(join(DIST, path === '/' ? 'index.html' : path));
+    const mine = path === '/sw.js' && /one-worker/.test(req.headers.cookie || '') && oneWorker;
+    const body = mine || await readFile(join(DIST, path === '/' ? 'index.html' : path));
     res.writeHead(200, { 'content-type': TYPES[extname(path)] || (path === '/' ? 'text/html' : 'application/octet-stream') }).end(body);
   } catch {
     res.writeHead(404).end();
@@ -55,15 +61,19 @@ const person = (id, username, name, role, location, extra = {}) => ({
 });
 
 /** One phone and one pretend server. */
-async function phone(profiles) {
-  const srv = { profiles, up: true, delay: 0, revoked: false, calls: [], outside: [], stats: [], progress: [], backups: {}, rule: null };
+async function phone(profiles, { push = false } = {}) {
+  const srv = { profiles, pushKey: null, reminders: {}, up: true, delay: 0, revoked: false, calls: [], outside: [], stats: [], progress: [], backups: {}, rule: null };
   const browser = await chromium.launch({
     ...(process.env.ZL_CHROME ? { executablePath: process.env.ZL_CHROME } : {}),
     /* Belt and braces: with no proxy and no DNS, a request the route below somehow
        missed has nowhere to go. */
     args: ['--no-sandbox', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
   });
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, serviceWorkers: 'block' });
+  const ctx = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    serviceWorkers: push ? 'allow' : 'block',
+    ...(push ? { permissions: ['notifications'] } : {}),
+  });
   const session = (p) => ({
     access_token: `${b64({ alg: 'HS256', typ: 'JWT' })}.${b64({ sub: p.id, exp: Math.floor(Date.now() / 1000) + 3600 })}.x`,
     token_type: 'bearer', expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600,
@@ -105,6 +115,15 @@ async function phone(profiles) {
     if (url.pathname === '/rest/v1/rpc/set_own_password') {
       const p = srv.profiles.find((x) => x.id === bearer);
       if (p) p.must_change_password = false;
+      return say(200, null);
+    }
+    // Before supabase/reminders.sql has been run, the real one has no such function.
+    if (/push_key|_reminder$/.test(url.pathname)) {
+      if (!srv.pushKey) return say(404, { code: 'PGRST202', message: 'Could not find the function' });
+      if (!bearer) return say(401, { code: '42501', message: 'permission denied' });
+      if (url.pathname.endsWith('push_key')) return say(200, srv.pushKey);
+      if (url.pathname.endsWith('save_reminder')) srv.reminders[data.p_endpoint] = { who: bearer, hour: data.p_hour };
+      else if (srv.reminders[data.p_endpoint]?.who === bearer) delete srv.reminders[data.p_endpoint];
       return say(200, null);
     }
     if (url.pathname === '/rest/v1/profiles' && req.method() === 'GET') {
@@ -177,7 +196,7 @@ async function phone(profiles) {
     for (let i = 0; i < 5; i++) {
       await page.locator('[data-move="100"]').click({ timeout: 8000 });
       await page.waitForTimeout(500);
-      await page.locator('[role="status"] button.btn-primary').click({ timeout: 8000 });
+      await page.locator('[role="status"] button.btn-primary.w-full').click({ timeout: 8000 });
       await page.waitForTimeout(300);
     }
   };
@@ -704,10 +723,200 @@ async function openTwice() {
   return p.close();
 }
 
+/**
+ * The daily reminder, on the phone's side. The browser's own push service is out
+ * of reach on purpose, so getting an address is pretended. Everything after that
+ * is the real thing: a push is delivered to the real service worker.
+ */
+async function aReminder() {
+  const anna = person('44444444-4444-4444-8444-444444444444', 'anna', 'Anna One', 'employee', 'gibraltar');
+  const ben = person('55555555-5555-4555-8555-555555555555', 'ben', 'Ben Two', 'employee', 'andorra');
+  const p = await phone([anna, ben], { push: true });
+  await p.ctx.addInitScript(() => {
+    const at = 'test_address';
+    const sub = () => localStorage.getItem(at) && {
+      endpoint: localStorage.getItem(at),
+      options: { applicationServerKey: new Uint8Array(JSON.parse(localStorage.getItem('test_key'))).buffer },
+      // Slower than somebody else can sign in.
+      unsubscribe: async () => {
+        await new Promise((r) => setTimeout(r, Number(localStorage.getItem('test_slow')) || 0));
+        localStorage.removeItem(at);
+        return true;
+      },
+    };
+    PushManager.prototype.getSubscription = async () => sub() || null;
+    PushManager.prototype.subscribe = async ({ userVisibleOnly, applicationServerKey: k }) => {
+      if (!userVisibleOnly || k.length !== 65) throw new Error('refused');
+      if (!sub()) {
+        localStorage.setItem(at, `https://fcm.googleapis.com/fcm/send/${Math.random()}`);
+        localStorage.setItem('test_key', JSON.stringify([...k]));
+      }
+      return sub();
+    };
+  });
+  const offer = p.page.getByRole('button', { name: 'Yes, remind me' });
+  const toCustomer = async () => { await p.page.goto(BASE + '/#/customer'); await p.page.waitForTimeout(400); };
+  const list = () => Object.values(p.srv.reminders).map((r) => `${r.who === anna.id ? 'anna' : 'ben'} ${r.hour}`).join();
+  const until = async (ok, ms = 5000) => { const end = Date.now() + ms; while (Date.now() < end) { if (await ok()) return true; await p.page.waitForTimeout(100); } return false; };
+
+  /* She has had the app since before there were reminders. Her phone still runs the
+     old background worker, and goes on doing so after the update has arrived. */
+  const sw = readFileSync(join(DIST, 'sw.js'), 'utf8');
+  await p.ctx.addCookies([{ name: 'one-worker', value: '1', url: BASE }]);
+  oneWorker = sw.replace(/CACHE_VERSION = 'v\d+'/, "CACHE_VERSION = 'v21'").replace(/self\.addEventListener\('(push|notificationclick)'/g, "void ('$1'");
+  await p.signIn('anna');
+  await p.lands('#/home');
+  await until(() => p.page.evaluate(async () => (await caches.keys()).includes('zero-lines-v21') && !!navigator.serviceWorker.controller));
+  oneWorker = null;
+  await p.page.reload();
+  await toCustomer();
+  await p.sell();
+  await p.page.getByText('New customer tomorrow').waitFor({ timeout: 8000 });
+  await p.page.waitForTimeout(600);
+  check('no reminder is offered until the server can send one', await offer.count() === 0);
+
+  p.srv.pushKey = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 7)]).toString('base64url');
+  await p.page.goto(BASE + '/#/home');
+  await p.page.waitForTimeout(400);
+  await toCustomer();
+  await offer.waitFor({ timeout: 8000 }).catch(() => {});
+  check('it is offered once today is played', await offer.count() === 1);
+  const caches21 = () => p.page.evaluate(async () => (await caches.keys()).includes('zero-lines-v21'));
+  check('(the old worker is still in charge here)', await caches21() && await until(() => p.page.getByText('New version ready').count()));
+  p.srv.up = false;
+  await offer.click({ timeout: 5000 });
+  check('with no signal it says so, and does not pretend', await until(() => p.page.getByText('Check your signal').count()) && !(await p.held('test_address')));
+  p.srv.up = true;
+  await offer.click({ timeout: 5000 });
+  check('one tap and it is on', await until(() => p.page.getByText('Tomorrow at 10:00').count()) && list() === 'anna 10', list());
+  check('with the new worker in charge, not the one from before the update', !(await caches21()) && await until(async () => !(await p.page.getByText('New version ready').count())));
+
+  await p.page.goto(BASE + '/#/settings');
+  await p.page.getByLabel('What time').selectOption('15');
+  check('the time can be changed', await until(() => list() === 'anna 15'), list());
+  await p.srv.calls.splice(0);
+  await p.reopen();
+  await p.page.waitForTimeout(1200);
+  check('opening the app twice in a day tells the server once', !p.srv.calls.some((c) => c.includes('save_reminder')));
+
+  // A real push, to the real worker.
+  const cdp = await p.ctx.newCDPSession(p.page);
+  let registrationId;
+  cdp.on('ServiceWorker.workerRegistrationUpdated', (e) => { registrationId = e.registrations.find((r) => !r.isDeleted)?.registrationId ?? registrationId; });
+  await cdp.send('ServiceWorker.enable');
+  await until(() => registrationId);
+  const shown = () => p.page.evaluate(async () => {
+    const reg = await navigator.serviceWorker.getRegistration();
+    const all = await reg.getNotifications();
+    const out = all.map((n) => ({ title: n.title, body: n.body, open: n.data?.open, icon: n.icon, renotify: n.renotify }));
+    all.forEach((n) => n.close());
+    return out;
+  });
+  const knock = async () => {
+    await cdp.send('ServiceWorker.deliverPushMessage', { origin: BASE, registrationId, data: '' });
+    let got = [];
+    await until(async () => (got = await shown()).length);
+    return got;
+  };
+  const [first] = await knock();
+  const name = await p.page.evaluate(async () => {
+    const words = await (await (await caches.open('zero-lines-reminder')).match('./reminder.json')).json();
+    return Object.values(words.days)[0].title;
+  });
+  check('the knock turns into today\'s customer by name', first?.title === name && / is waiting for you$/.test(name) && first.body.length > 20, JSON.stringify(first));
+  check('and makes a sound even if yesterday\'s is still sitting there', first?.renotify === true);
+  /* A phone also fetches an update by itself, with the app closed. Nobody is there to
+     leave the words again, so the new worker had better not throw them away. */
+  oneWorker = sw.replace(/CACHE_VERSION = 'v\d+'/, "CACHE_VERSION = 'v99'");
+  await p.page.goto('about:blank');
+  await cdp.send('ServiceWorker.updateRegistration', { scopeURL: BASE + '/' });
+  await p.page.waitForTimeout(1500);
+  await p.page.goto(BASE + '/icon-192.png');
+  const inCharge = await until(() => p.page.evaluate(async () => { const k = await caches.keys(); return k.includes('zero-lines-v99') && k.filter((n) => /-v\d+$/.test(n)).length === 1; }));
+  const [updated] = await knock();
+  check('an update does not throw the words away', inCharge && updated?.title === name, `${inCharge} ${JSON.stringify(updated)}`);
+  await p.reopen();
+  await p.page.waitForTimeout(800);
+  await p.page.evaluate(() => caches.delete('zero-lines-reminder'));
+  const [plain] = await knock();
+  check('and still says something if the phone threw the words away', plain?.title === 'Your customer of the day is waiting', JSON.stringify(plain));
+
+  const worker = p.ctx.serviceWorkers()[0];
+  await worker.evaluate(async () => {
+    await self.registration.showNotification('x', { data: { open: '#/customer' } });
+    const [notification] = await self.registration.getNotifications();
+    self.dispatchEvent(new NotificationEvent('notificationclick', { notification }));
+  });
+  check('tapping it opens the customer', await p.lands('#/customer'), await p.at());
+
+  // The phone changes hands.
+  await p.signOut();
+  check('signing out turns it off on this phone', await until(async () => !(await p.held('test_address'))));
+  check('and the server forgets the phone, so it does not count as one of theirs', await until(() => list() === ''), list());
+  await p.signIn('ben', { stay: true });
+  await p.lands('#/home');
+  await p.page.waitForTimeout(1200);
+  check('the next seller does not get somebody else\'s', !(await p.held('test_address')) && !list().includes('ben'), list());
+  await p.signOut();
+  await p.signIn('anna', { stay: true });
+  await p.lands('#/home');
+  check('and it comes back with the one who asked, at their time', await until(() => p.held('test_address')) && await until(async () => p.srv.reminders[await p.held('test_address')]?.hour === 15), list());
+
+  // Ben asks for one too, and now they hand the tablet back and forth.
+  await p.signOut();
+  await p.signIn('ben', { stay: true });
+  await p.lands('#/home');
+  const toggle = p.page.getByRole('switch', { name: 'Daily reminder' });
+  await p.page.goto(BASE + '/#/settings');
+  await toggle.click({ timeout: 5000 });
+  await until(() => list() === 'ben 10');
+  await p.page.evaluate(() => localStorage.setItem('test_slow', '2500'));
+  await p.signOut();
+  await p.signIn('anna', { stay: true });
+  await p.lands('#/home');
+  await p.page.waitForTimeout(4000);
+  check('a phone that is slow to let go of one still ends up with the other', await until(async () => p.srv.reminders[await p.held('test_address')]?.who === anna.id, 9000), list());
+  await p.page.evaluate(() => localStorage.removeItem('test_slow'));
+
+  // Anna turns hers off and on again, but the signal hangs, and Ben takes over.
+  await p.page.goto(BASE + '/#/settings');
+  await toggle.click({ timeout: 5000 });
+  await until(() => list() === '');
+  p.srv.rule = (url, req) => (url.pathname.endsWith('save_reminder') && (req.headers().authorization || '').includes(b64({ alg: 'HS256', typ: 'JWT' })) && !p.srv.hung ? (p.srv.hung = true, { delay: 6000, fail: true }) : null);
+  await toggle.click({ timeout: 5000 });
+  await until(() => p.srv.hung);
+  await p.signOut();
+  await p.signIn('ben', { stay: true });
+  await p.lands('#/home');
+  await p.page.waitForTimeout(6500);
+  p.srv.rule = null;
+  check('one seller\'s bad signal does not turn off the next one\'s', JSON.parse((await p.held('zl_reminder')) || '{}').on === true && await until(async () => p.srv.reminders[await p.held('test_address')]?.who === ben.id), list());
+
+  // The shop's key was made again, so the old address is no use to anybody.
+  const before = await p.held('test_address');
+  p.srv.pushKey = Buffer.concat([Buffer.from([4]), Buffer.alloc(64, 8)]).toString('base64url');
+  await p.reopen();
+  check('a new key means a new address', await until(async () => { const now = await p.held('test_address'); return now && now !== before && now in p.srv.reminders; }), list());
+
+  await p.signOut();
+  await p.signIn('anna', { stay: true });
+  await p.lands('#/home');
+  await p.page.goto(BASE + '/#/settings');
+  if (await toggle.getAttribute('aria-checked') !== 'true') await toggle.click({ timeout: 5000 });
+  await until(async () => p.srv.reminders[await p.held('test_address')]?.who === anna.id);
+  const was = await p.held('test_address');
+  await p.page.getByRole('switch', { name: 'Daily reminder' }).click({ timeout: 5000 });
+  check('one tap in Settings turns it off for good', await until(() => !(was in p.srv.reminders)) && !(await p.held('test_address')));
+  await toCustomer();
+  await p.page.waitForTimeout(800);
+  check('and it does not ask again the same day', await offer.count() === 0);
+  return p.close();
+}
+
 const ONLY = process.env.ZL_ONLY;
 const blocks = {
   newSeller, reopening, shownTheDoor, signingOut, theOwner, anotherPhone, sharedTablet, theLink,
-  firstOpeningAfterAnUpdate, lateAnswers, aNewPhone, aSecondPhone, aLateBackup, aFullPhone, aPhoneNearlyFull, openTwice,
+  firstOpeningAfterAnUpdate, lateAnswers, aNewPhone, aSecondPhone, aLateBackup, aFullPhone, aPhoneNearlyFull, openTwice, aReminder,
 };
 /* A few phones at a time. All fifteen at once is more browsers than a small CI
    machine can draw, and then what fails is the machine and not the app. */

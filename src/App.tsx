@@ -13,6 +13,7 @@ import { LocationProvider } from './contexts/LocationContext';
 import { AuthProvider, useAuthContext } from './contexts/AuthContext';
 import { ProgressProvider } from './hooks/useProgress';
 import { useCloudBackup } from './hooks/useCloudBackup';
+import { useKeepReminder } from './hooks/useKeepReminder';
 import { DailyFlowProvider } from './hooks/useDailyFlow';
 import { StreetTrackerProvider } from './hooks/useStreetTracker';
 import { ShiftNudgesProvider } from './hooks/useShiftNudges';
@@ -168,8 +169,9 @@ function AuthRoute() {
  * last one's figures still sitting in memory after sign-out.
  */
 function PerUserState({ children }: { children: ReactNode }) {
-  const { user } = useAuthContext();
+  const { user, isLoading } = useAuthContext();
   useCloudBackup(user?.id ?? null);
+  useKeepReminder(user?.id ?? null, isLoading);
   return <Fragment key={user?.id ?? 'signed-out'}>{children}</Fragment>;
 }
 

@@ -41,6 +41,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { isDatabaseConfigured } from '@/backend/supabaseClient';
+import { ReminderSetting } from '@/components/DailyReminder';
+import Switch from '@/components/Switch';
 import { useProgress } from '@/hooks/useProgress';
 import { useAuthContext } from '@/contexts/AuthContext';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -202,7 +204,7 @@ export default function SettingsPage() {
    * turns on the every-35-minutes prompt during shift hours.
    */
   const nudges = useShiftNudges();
-  const reminderEnabled = nudges.enabled;
+  const nudgesOn = nudges.enabled;
 
   const displayName = authUser?.name || progress.getUserName() || t('profileSalesTrainee');
 
@@ -263,7 +265,7 @@ export default function SettingsPage() {
     window.location.reload();
   };
 
-  const toggleReminder = () => {
+  const toggleNudges = () => {
     if (nudges.enabled) nudges.disable();
     else void nudges.enable();
   };
@@ -431,58 +433,41 @@ export default function SettingsPage() {
               </div>
             </div>
 
-            {/* Daily reminder */}
-            <div className="flex items-center justify-between gap-3 p-4">
-              <div className="flex min-w-0 items-center gap-3">
-                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-chip bg-surface-sunken">
-                  <Bell size={16} className="text-ink-2" aria-hidden />
-                </div>
-                <div className="min-w-0">
-                  <p className="text-body-small font-semibold text-ink">{t('profileDailyReminder')}</p>
-                  <p className="text-caption text-ink-3">{t('profileRemindMe')}</p>
-                </div>
-              </div>
-              {/* 56x32 track inside a 56x44 hit area — the switch itself was
-                  below the 44px touch minimum. */}
-              <button
-                type="button"
-                role="switch"
-                aria-checked={reminderEnabled}
-                aria-label={t('profileDailyReminder')}
-                onClick={toggleReminder}
-                className="flex h-touch w-14 shrink-0 items-center justify-center"
-              >
-                <span
-                  className={`relative block h-8 w-14 rounded-full border transition-colors ${
-                    reminderEnabled ? 'border-teal bg-teal' : 'border-line-strong bg-surface-sunken'
-                  }`}
-                >
-                  <span
-                    className={`absolute top-1 block h-6 w-6 rounded-full bg-surface shadow-raised transition-transform ${
-                      reminderEnabled ? 'translate-x-7' : 'translate-x-1'
-                    }`}
-                  />
-                </span>
-              </button>
-            </div>
+            <ReminderSetting />
 
-            {/* What the switch actually does, and a way to see it immediately —
-                a toggle whose effect is 35 minutes away is a toggle nobody
-                trusts. */}
-            <div className="px-4 pb-4">
-              <p className="text-caption leading-5 text-ink-3">{c('nudgeHint')}</p>
-              {reminderEnabled && nudges.permission === 'denied' && (
-                <p className="mt-2 text-caption leading-5 text-warning">{c('nudgeBlocked')}</p>
-              )}
-              {reminderEnabled && (
-                <button
-                  type="button"
-                  onClick={nudges.sendNow}
-                  className="btn-quiet mt-3 min-h-touch w-full text-body-small"
-                >
-                  {c('nudgeTry')}
-                </button>
-              )}
+            {/* Shift prompts */}
+            <div>
+              <div className="flex items-center justify-between gap-3 p-4">
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-chip bg-surface-sunken">
+                    <Bell size={16} className="text-ink-2" aria-hidden />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-body-small font-semibold text-ink">{t('profileShiftPrompts')}</p>
+                    <p className="text-caption text-ink-3">{t('profileShiftPromptsSub')}</p>
+                  </div>
+                </div>
+                <Switch on={nudgesOn} label={t('profileShiftPrompts')} onClick={toggleNudges} />
+              </div>
+
+              {/* What the switch actually does, and a way to see it immediately —
+                  a toggle whose effect is 35 minutes away is a toggle nobody
+                  trusts. */}
+              <div className="px-4 pb-4">
+                <p className="text-caption leading-5 text-ink-3">{c('nudgeHint')}</p>
+                {nudgesOn && nudges.permission === 'denied' && (
+                  <p className="mt-2 text-caption leading-5 text-warning">{c('nudgeBlocked')}</p>
+                )}
+                {nudgesOn && (
+                  <button
+                    type="button"
+                    onClick={nudges.sendNow}
+                    className="btn-quiet mt-3 min-h-touch w-full text-body-small"
+                  >
+                    {c('nudgeTry')}
+                  </button>
+                )}
+              </div>
             </div>
 
             {/* Share — progress never leaves this phone, so sending it is a copy-paste. */}

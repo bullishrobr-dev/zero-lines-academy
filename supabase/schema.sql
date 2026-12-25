@@ -11,6 +11,8 @@
 --    stats          XP, streak and totals — what the leaderboard reads
 --    sales          street tracker: stops, brings, sales
 --
+--  The daily reminder is separate, in reminders.sql. Run that one afterwards.
+--
 --  Every table is protected by Row Level Security, so the public API key that
 --  ships in the app can only ever read and write what the signed-in person is
 --  allowed to touch.

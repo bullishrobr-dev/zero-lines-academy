@@ -766,3 +766,23 @@ export async function pushDeviceBackup(
     .upsert({ user_id: userId, data, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
   if (error) throw error;
 }
+
+// ── The daily reminder (supabase/reminders.sql) ─────────────────────────────
+
+/** The key phones subscribe with. Null when it is not set up yet, or no signal. */
+export async function pushKey(): Promise<string | null> {
+  const { data, error } = (await getSupabase()?.rpc('push_key')) ?? { data: null, error: null };
+  return !error && typeof data === 'string' ? data : null;
+}
+
+/** Also what tells the server they are here today, so today needs no reminder. */
+export async function saveReminder(userId: string, endpoint: string, hour: number): Promise<boolean> {
+  const sb = await speakingFor(userId);
+  if (!sb) return false;
+  const { error } = await sb.rpc('save_reminder', { p_endpoint: endpoint, p_hour: hour });
+  return !error;
+}
+
+export async function dropReminder(userId: string, endpoint: string, as?: SupabaseClient): Promise<void> {
+  await (as ?? (await speakingFor(userId)))?.rpc('drop_reminder', { p_endpoint: endpoint });
+}

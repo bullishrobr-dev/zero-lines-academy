@@ -39,6 +39,7 @@ import {
   BEATS, bestPrice, challengeQuery, costliestBeat, firstName, hasWalked, isOver, moveOrder,
   isOwnChallenge, pricePaid, readChallenge, revealSteps, squares, xpFor, type Challenge, type Score,
 } from '../utils/dailyCustomer';
+import { ReminderOffer } from '../components/DailyReminder';
 import RushCard from '../components/RushCard';
 import XPToast from '../components/XPToast';
 import ConfettiCelebration from '../components/ConfettiCelebration';
@@ -627,6 +628,7 @@ export default function DailyCustomerPage() {
                     {c.again}
                   </button>
                 </div>
+                <ReminderOffer />
                 <RushCard />
                 <p className="text-center text-caption text-ink-3">{c.tomorrow}</p>
               </>

@@ -44,6 +44,7 @@ const OWNED = {
   zl_daily_streak: 'hooks/useDailyFlow.ts',
   zl_daily_customer: 'hooks/useDailyCustomer.ts',
   zl_rush: 'hooks/useRush.ts',
+  zl_reminder: 'utils/reminder.ts',
 };
 
 /* utils/deviceVault.ts moves per-user keys into a vault on sign-out and back on

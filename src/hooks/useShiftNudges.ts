@@ -7,9 +7,9 @@
 // app, so the feature works even where notifications do not.
 //
 // ── WHAT IS HONESTLY POSSIBLE HERE ──────────────────────────────────────────
-// A notification that fires while the app is CLOSED needs a push server holding
-// VAPID keys — this app is static files on GitHub Pages, so it has none. What
-// works without one:
+// These come from a timer inside the app, so the app has to be alive somewhere on
+// the phone. (The daily reminder is the other kind: it is sent from the server and
+// arrives with the app closed. See utils/reminder.ts.) What that means:
 //
 //   • app open, or backgrounded on Android → timers keep running, notifications
 //     fire. This covers the real case: phone in an apron pocket during a shift.
@@ -34,6 +34,7 @@ import {
   type ReactNode,
 } from 'react';
 import { NUDGES, pickNudge, type Nudge } from '../data/nudges';
+import { notify } from '../utils/notify';
 import { useDailyFlow } from './useDailyFlow';
 import { useStreetTracker } from './useStreetTracker';
 
@@ -132,24 +133,8 @@ function useShiftNudgesState(active: boolean): UseShiftNudges {
     // The OS notification is a bonus on top of the in-app card, never instead
     // of it — permission may be denied, or the platform may not support it.
     if (permissionNow() !== 'granted') return;
-    try {
-      const isEs = localStorage.getItem('zl_language') === 'es';
-      const n = new Notification(isEs ? nudge.titleEs : nudge.title, {
-        body: isEs ? nudge.bodyEs : nudge.body,
-        icon: './icon-192.png',
-        badge: './icon-192.png',
-        tag: 'zl-nudge', // replaces the previous one instead of stacking
-        silent: false,
-      });
-      n.onclick = () => {
-        window.focus();
-        if (nudge.route) window.location.hash = `#${nudge.route}`;
-        n.close();
-      };
-    } catch {
-      // Some browsers throw when constructing a Notification outside a service
-      // worker. The in-app card above already did the useful part.
-    }
+    const isEs = document.documentElement.lang === 'es';
+    void notify(isEs ? nudge.titleEs : nudge.title, isEs ? nudge.bodyEs : nudge.body, 'zl-nudge', nudge.route);
   }, []);
 
   const sendNow = useCallback(() => {
