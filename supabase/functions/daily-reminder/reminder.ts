@@ -42,6 +42,10 @@ export async function run({ url, key, contact, fetch: get = fetch, now = new Dat
         apikey: key,
         // The older kind of key goes in both places, the newer kind only in one.
         ...(key.startsWith('eyJ') ? { authorization: `Bearer ${key}` } : {}),
+        // Another app shares this project, and its schema is the one you get if
+        // you do not say.
+        'accept-profile': 'public',
+        'content-profile': 'public',
         'content-type': 'application/json',
         ...init.headers,
       },

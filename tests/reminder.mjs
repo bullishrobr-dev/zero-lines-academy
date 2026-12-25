@@ -188,6 +188,8 @@ const world = async (url, init = {}) => {
     return new Response(null, { status: said ?? 201 });
   }
   if (headers.get('apikey') !== 'the-secret') return new Response('no', { status: 401 });
+  // The real project looks in another app's schema unless it is told otherwise.
+  if (headers.get(/^(GET|HEAD)$/.test(init.method ?? 'GET') ? 'accept-profile' : 'content-profile') !== 'public') return new Response('Could not find it in the schema cache', { status: 404 });
   const what = `${init.method ?? 'GET'} ${u.pathname.replace('/rest/v1/', '')}`;
   if (what === 'GET push_keys') return Response.json(JSON.parse(sql(`select coalesce(json_agg(k), '[]') from (select public_key, private_key from public.push_keys) k`, sender)));
   if (what === 'POST push_keys') {
