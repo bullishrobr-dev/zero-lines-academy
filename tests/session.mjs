@@ -64,7 +64,9 @@ const person = (id, username, name, role, location, extra = {}) => ({
 async function phone(profiles, { push = false } = {}) {
   const srv = { profiles, pushKey: null, reminders: {}, up: true, delay: 0, revoked: false, calls: [], outside: [], stats: [], progress: [], backups: {}, rule: null };
   const browser = await chromium.launch({
-    ...(process.env.ZL_CHROME ? { executablePath: process.env.ZL_CHROME } : {}),
+    /* The small browser Playwright uses by default always says notifications are
+       refused, whatever it was given. The full one is installed next to it. */
+    ...(process.env.ZL_CHROME ? { executablePath: process.env.ZL_CHROME } : push ? { channel: 'chromium' } : {}),
     /* Belt and braces: with no proxy and no DNS, a request the route below somehow
        missed has nowhere to go. */
     args: ['--no-sandbox', '--no-proxy-server', '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1'],
